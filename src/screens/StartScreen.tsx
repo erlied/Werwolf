@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { CardArt } from '../components/CardArt';
+import { Dialog } from '../components/Sheet';
 import type { Roster } from '../storage';
 import { validateSetup } from '../setup';
 
@@ -19,6 +21,7 @@ export function StartScreen({
   onResume: () => void;
   onDiscardResume: () => void;
 }) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const v = validateSetup(roster);
   const active = roster.players.filter((p) => p.active).length;
   return (
@@ -42,7 +45,7 @@ export function StartScreen({
               <button className="btn btn--small btn--yellow" style={{ flex: 1 }} onClick={onResume}>
                 Fortsetzen
               </button>
-              <button className="btn btn--small btn--ghost" style={{ flex: 1 }} onClick={onDiscardResume}>
+              <button className="btn btn--small btn--ghost" style={{ flex: 1 }} onClick={() => setConfirmDiscard(true)}>
                 Verwerfen
               </button>
             </div>
@@ -79,9 +82,22 @@ export function StartScreen({
       </div>
       <div className="footer">
         <button className="btn btn--yellow btn--block" onClick={onStart} disabled={!v.ok}>
-          Spiel starten
+          {resume ? 'Neues Spiel starten' : 'Spiel starten'}
         </button>
       </div>
+      {confirmDiscard && (
+        <Dialog
+          title="Gespeichertes Spiel verwerfen?"
+          text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
+          confirmLabel="Verwerfen"
+          danger
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            onDiscardResume();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      )}
     </main>
   );
 }

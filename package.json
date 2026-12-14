@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "node e2e/playthrough.cjs http://localhost:4173/ screenshots"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

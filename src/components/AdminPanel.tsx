@@ -76,7 +76,7 @@ export function AdminPanel({
           {otherPhase === 'night' ? '🌙 Zur Nacht' : '☀️ Zum Tag'}
         </button>
         <button className="btn btn--ghost" onClick={() => setPending({ kind: 'abort' })}>
-          ✖︎ Runde abbrechen
+          ✖︎ Runde beenden
         </button>
       </div>
 
@@ -220,9 +220,9 @@ export function AdminPanel({
       )}
       {pending?.kind === 'abort' && (
         <Dialog
-          title="Runde abbrechen?"
-          text="Der Spielstand wird gelöscht. Die Spielerliste bleibt erhalten."
-          confirmLabel="Runde abbrechen"
+          title="Runde beenden?"
+          text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
+          confirmLabel="Runde beenden"
           danger
           onConfirm={() => {
             setPending(null);
