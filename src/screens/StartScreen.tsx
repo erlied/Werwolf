@@ -1,0 +1,87 @@
+import { CardArt } from '../components/CardArt';
+import type { Roster } from '../storage';
+import { validateSetup } from '../setup';
+
+export function StartScreen({
+  roster,
+  onPlayers,
+  onSettings,
+  onStart,
+  resume,
+  onResume,
+  onDiscardResume,
+}: {
+  roster: Roster;
+  onPlayers: () => void;
+  onSettings: () => void;
+  onStart: () => void;
+  resume: boolean;
+  onResume: () => void;
+  onDiscardResume: () => void;
+}) {
+  const v = validateSetup(roster);
+  const active = roster.players.filter((p) => p.active).length;
+  return (
+    <main className="screen screen--petrol start">
+      <div className="scroll" style={{ width: '100%' }}>
+        <div className="start__art">
+          <CardArt title="Wolf vor dem Vollmond" />
+        </div>
+        <h1>Werwölfe</h1>
+        <p className="start__sub">Erzähler-Hilfe für Düsterwald</p>
+
+        {resume && (
+          <div className="group resume">
+            <div className="row">
+              <span className="row__emoji" aria-hidden>
+                ⏯️
+              </span>
+              <span className="row__label">Spiel fortsetzen?</span>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn btn--small btn--yellow" style={{ flex: 1 }} onClick={onResume}>
+                Fortsetzen
+              </button>
+              <button className="btn btn--small btn--ghost" style={{ flex: 1 }} onClick={onDiscardResume}>
+                Verwerfen
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="group">
+          <button className="row" onClick={onPlayers}>
+            <span className="row__emoji" aria-hidden>
+              👥
+            </span>
+            <span className="row__label">Spieler ({active})</span>
+            <span className="row__value">{v.cardCount} Rollen</span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+          <button className="row" onClick={onSettings}>
+            <span className="row__emoji" aria-hidden>
+              ⚙️
+            </span>
+            <span className="row__label">Erweitert</span>
+            <span className="chev" aria-hidden>
+              ›
+            </span>
+          </button>
+        </div>
+        {!v.ok && (
+          <div className="warn" role="status">
+            <span aria-hidden>⚠️</span>
+            <span>{v.message}</span>
+          </div>
+        )}
+      </div>
+      <div className="footer">
+        <button className="btn btn--yellow btn--block" onClick={onStart} disabled={!v.ok}>
+          Spiel starten
+        </button>
+      </div>
+    </main>
+  );
+}

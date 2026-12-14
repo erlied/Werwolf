@@ -1,0 +1,102 @@
+// Speicherung in localStorage. Spielerliste und Spielstand liegen GETRENNT,
+// damit die Namen erhalten bleiben, egal was mit einer Runde passiert.
+
+import { DEFAULT_SETTINGS, type GameStore, type Settings } from './game/engine';
+import type { RoleId } from './game/roles';
+
+export interface RosterPlayer {
+  id: string;
+  name: string;
+  /** spielt in der nächsten Runde mit */
+  active: boolean;
+}
+
+export interface Roster {
+  players: RosterPlayer[];
+  roles: Partial<Record<RoleId, number>>;
+  settings: Settings;
+}
+
+export type SessionScreen = 'deal' | 'ready' | 'game';
+
+export interface Session {
+  store: GameStore;
+  screen: SessionScreen;
+  dealIndex: number;
+}
+
+const ROSTER_KEY = 'werwolf.roster.v1';
+const SESSION_KEY = 'werwolf.session.v1';
+
+export function newId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+export const DEFAULT_ROLES: Partial<Record<RoleId, number>> = {
+  werwolf: 2,
+  seherin: 1,
+  hexe: 1,
+  jaeger: 1,
+  amor: 1,
+  dorfbewohner: 2,
+};
+
+export function loadRoster(): Roster {
+  try {
+    const raw = localStorage.getItem(ROSTER_KEY);
+    if (raw) {
+      const r = JSON.parse(raw) as Partial<Roster>;
+      return {
+        players: Array.isArray(r.players) ? r.players.filter((p) => p && p.id && typeof p.name === 'string') : [],
+        roles: r.roles ?? { ...DEFAULT_ROLES },
+        settings: { ...DEFAULT_SETTINGS, ...r.settings },
+      };
+    }
+  } catch {
+    /* kaputte Daten ignorieren */
+  }
+  return { players: [], roles: { ...DEFAULT_ROLES }, settings: { ...DEFAULT_SETTINGS } };
+}
+
+export function saveRoster(r: Roster) {
+  try {
+    localStorage.setItem(ROSTER_KEY, JSON.stringify(r));
+  } catch {
+    /* Speicher voll – nichts zu tun */
+  }
+}
+
+export function loadSession(): Session | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Session;
+    if (!s?.store?.state || s.store.state.version !== 1) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(s: Session) {
+  // Undo-Verlauf kürzen, damit localStorage nicht überläuft
+  for (const keep of [60, 20, 0]) {
+    try {
+      const slim: Session = { ...s, store: { state: s.store.state, past: s.store.past.slice(-keep) } };
+      if (keep === 0) slim.store.past = [];
+      localStorage.setItem(SESSION_KEY, JSON.stringify(slim));
+      return;
+    } catch {
+      /* kleiner versuchen */
+    }
+  }
+}
+
+export function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* egal */
+  }
+}

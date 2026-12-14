@@ -199,7 +199,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
   urwolf: {
     id: 'urwolf',
     name: 'Urwolf',
-    emoji: '🐺',
+    emoji: '👹',
     team: 'werwolf',
     expansion: true,
     short: 'Einmal im Spiel kannst du das Opfer der Werwölfe zum Werwolf machen.',
