@@ -78,6 +78,8 @@ export function CameraSheet({ onClose }: { onClose: () => void }) {
       <p className="hint-text">
         {s.camera === 'both' && 'Beide: vorne und hinten werden als zwei getrennte Videos gespeichert. '}
         {s.camera === 'front' && 'Vorne wird automatisch der weiteste Bildausschnitt benutzt. '}
+        {s.camera === 'back' &&
+          'Hinten während der Aufnahme: Leiser-Taste = 0,5×, Lauter-Taste = 1× (1× bzw. 2× leichtes Tippen). '}
         Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei.
       </p>
 

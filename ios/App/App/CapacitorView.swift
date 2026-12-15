@@ -4,6 +4,7 @@ import AVFoundation
 import Photos
 import UIKit
 import AppIntents
+import AVKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -97,6 +98,28 @@ enum CameraTools {
         return FileManager.default.temporaryDirectory.appendingPathComponent(name)
     }
 
+    /// Hintere Kamera mit Ultraweitwinkel (für 0,5×), falls vorhanden
+    static func backZoomDevice() -> AVCaptureDevice? {
+        AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back)
+            ?? AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back)
+    }
+
+    /// Zoomfaktoren für die Anzeige „0,5×“ und „1×“ (bei Geräten mit Ultraweitwinkel ist 1× = Umschaltpunkt)
+    static func zoomLevels(_ device: AVCaptureDevice) -> (half: CGFloat, one: CGFloat)? {
+        guard let one = device.virtualDeviceSwitchOverVideoZoomFactors.first.map({ CGFloat(truncating: $0) }),
+              one > device.minAvailableVideoZoomFactor else { return nil }
+        return (device.minAvailableVideoZoomFactor, one)
+    }
+
+    /// Leichtes Tippen (Zoom) – zur Unterscheidung vom kräftigen Rütteln bei Start/Stopp
+    static func tap(times: Int) {
+        let gen = UIImpactFeedbackGenerator(style: .light)
+        gen.prepare()
+        for i in 0..<times {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.12) { gen.impactOccurred(intensity: 1.0) }
+        }
+    }
+
     static func vibrate(times: Int) {
         let gen = UIImpactFeedbackGenerator(style: .heavy)
         gen.prepare()
@@ -140,6 +163,9 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
     private let output = AVCaptureMovieFileOutput()
     // Beide Kameras
     private var dual: DualRecorder?
+    /// Hintere Kamera mit 0,5×/1×-Zoom über die Lautstärketasten (nur Einzelkamera hinten)
+    private var zoomDevice: AVCaptureDevice?
+    private var volumeInteraction: UIInteraction?
 
     /// Nutzer will aufnehmen (bleibt beim Wechsel zwischen zwei Teil-Dateien gesetzt)
     private var wantRecording = false
@@ -202,7 +228,10 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                 }.map { $0.id }
             }
         } else if let device = CameraTools.device(camera == "front" ? .front : .back) {
-            ids = videoPresets.filter { CameraTools.format(device, $0) != nil }.map { $0.id }
+            let zoom = camera == "front" ? nil : CameraTools.backZoomDevice()
+            ids = videoPresets.filter { p in
+                CameraTools.format(device, p) != nil || (zoom.map { CameraTools.format($0, p) != nil } ?? false)
+            }.map { $0.id }
         }
         call.resolve(["formats": ids])
     }
@@ -253,6 +282,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                         try self.configureSingle(position: camera == "front" ? .front : .back, preset: preset)
                         if !self.session.isRunning { self.session.startRunning() }
                         self.output.startRecording(to: CameraTools.tempURL(camera), recordingDelegate: self)
+                        if self.zoomDevice != nil { DispatchQueue.main.async { self.installVolumeZoom() } }
                     }
                 } catch {
                     self.dual = nil
@@ -293,6 +323,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         wantRecording = false
         segmentTimer?.cancel()
         segmentTimer = nil
+        DispatchQueue.main.async { self.removeVolumeZoom() }
         if let d = dual {
             d.stop()
             dual = nil
@@ -361,13 +392,65 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         }
     }
 
+    // MARK: Zoom mit den Lautstärketasten (leiser = 0,5×, lauter = 1×)
+
+    private func installVolumeZoom() {
+        guard volumeInteraction == nil, let view = bridge?.viewController?.view else { return }
+        if #available(iOS 17.2, *) {
+            let interaction = AVCaptureEventInteraction(
+                primary: { [weak self] event in
+                    if event.phase == .began { self?.setZoom(half: true) }
+                },
+                secondary: { [weak self] event in
+                    if event.phase == .began { self?.setZoom(half: false) }
+                }
+            )
+            interaction.isEnabled = true
+            view.addInteraction(interaction)
+            volumeInteraction = interaction
+        }
+    }
+
+    private func removeVolumeZoom() {
+        if let i = volumeInteraction, let view = i.view {
+            view.removeInteraction(i)
+        }
+        volumeInteraction = nil
+    }
+
+    private func setZoom(half: Bool) {
+        queue.async {
+            guard self.wantRecording, let z = self.zoomDevice, let levels = CameraTools.zoomLevels(z) else { return }
+            do {
+                try z.lockForConfiguration()
+                z.ramp(toVideoZoomFactor: half ? levels.half : levels.one, withRate: 8)
+                z.unlockForConfiguration()
+            } catch {
+                return
+            }
+            // 0,5× = 1× leicht tippen, 1× = 2× leicht tippen
+            DispatchQueue.main.async { CameraTools.tap(times: half ? 1 : 2) }
+        }
+    }
+
     // MARK: Einzelkamera einrichten
 
     private func configureSingle(position: AVCaptureDevice.Position, preset: VideoPreset) throws {
-        guard let device = CameraTools.device(position) else { throw RecorderError("Keine Kamera gefunden") }
-        guard let format = CameraTools.format(device, preset) else {
+        zoomDevice = nil
+        // Hinten bevorzugt das Kamera-System mit Ultraweitwinkel (für 0,5×), sonst die normale Kamera
+        var chosen: (AVCaptureDevice, AVCaptureDevice.Format)?
+        if position == .back, let z = CameraTools.backZoomDevice(), CameraTools.zoomLevels(z) != nil,
+           let f = CameraTools.format(z, preset) {
+            chosen = (z, f)
+            zoomDevice = z
+        } else if let d = CameraTools.device(position), let f = CameraTools.format(d, preset) {
+            chosen = (d, f)
+        }
+        guard let pick = chosen else {
             throw RecorderError("\(preset.id) wird von dieser Kamera nicht unterstützt")
         }
+        let device = pick.0
+        let format = pick.1
 
         session.beginConfiguration()
         defer { session.commitConfiguration() }
@@ -389,6 +472,11 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         }
 
         try CameraTools.apply(device, format, fps: preset.fps)
+        if let z = zoomDevice, let levels = CameraTools.zoomLevels(z) {
+            try z.lockForConfiguration()
+            z.videoZoomFactor = levels.one
+            z.unlockForConfiguration()
+        }
 
         if let conn = output.connection(with: .video) {
             if output.availableVideoCodecTypes.contains(.hevc) {
