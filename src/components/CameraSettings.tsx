@@ -92,7 +92,7 @@ export function CameraSheet({ onClose }: { onClose: () => void }) {
         <>
           <h3 className="section-title">Letzte Aufnahme (Diagnose)</h3>
           <div className="log" style={{ fontSize: 14 }}>
-            {`Zoom: ${diag.zoomInfo}\nLautstärketasten empfangen: ${diag.zoomPresses}×\nTasten-Abfangen eingerichtet: ${diag.volumeKeys ? 'ja' : 'nein'}`}
+            {`Zoom: ${diag.zoomInfo}\nLautstärketasten empfangen: ${diag.zoomPresses}×\nTasten-Erkennung gestartet: ${diag.volumeKeys}`}
           </div>
         </>
       )}

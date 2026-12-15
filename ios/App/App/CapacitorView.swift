@@ -254,7 +254,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                 "recording": self.wantRecording,
                 "zoomInfo": self.zoomInfo,
                 "zoomPresses": self.zoomPresses,
-                "volumeKeys": self.volumeActive,
+                "volumeKeys": self.volumeButtons.diagnostics,
             ])
         }
     }
@@ -538,6 +538,13 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
             z.unlockForConfiguration()
         }
 
+        // Fotos zeigt 120-fps-Videos sonst als Slo-Mo: wie die Apple-Kamera als normales Video kennzeichnen
+        let fullRate = AVMutableMetadataItem()
+        fullRate.identifier = AVMetadataIdentifier(rawValue: "mdta/com.apple.quicktime.full-frame-rate-playback-intent")
+        fullRate.value = NSNumber(value: Int8(1))
+        fullRate.dataType = kCMMetadataBaseDataType_SInt8 as String
+        output.metadata = [fullRate]
+
         if let conn = output.connection(with: .video) {
             if output.availableVideoCodecTypes.contains(.hevc) {
                 output.setOutputSettings([AVVideoCodecKey: AVVideoCodecType.hevc], for: conn)
@@ -768,21 +775,38 @@ struct WerwolfShortcuts: AppShortcutsProvider {
 // MARK: - Lautstärketasten erkennen (ohne die Action-Taste abzufangen)
 
 /// Erkennt Leiser/Lauter über Änderungen der Systemlautstärke und setzt sie sofort zurück.
-/// Ein unsichtbarer MPVolumeView unterdrückt dabei die Lautstärke-Anzeige von iOS.
+/// Zwei Wege gleichzeitig (Beobachten der Lautstärke und die iOS-Mitteilung „SystemVolumeDidChange“),
+/// ein unsichtbarer MPVolumeView unterdrückt dabei die Lautstärke-Anzeige von iOS.
 final class VolumeButtonWatcher: NSObject {
     private var observation: NSKeyValueObservation?
+    private var notificationToken: NSObjectProtocol?
     private let volumeView = MPVolumeView(frame: CGRect(x: -3000, y: -3000, width: 10, height: 10))
     private var baseline: Float = 0.5
     private var original: Float = 0.5
+    private var lastHandled = Date.distantPast
     private var onDown: (() -> Void)?
     private var onUp: (() -> Void)?
+    // Diagnose
+    private var started = false
+    private var kvoEvents = 0
+    private var notificationEvents = 0
+
+    var diagnostics: String {
+        started
+            ? "ja (Start-Lautstärke \(Int(original * 100)) %, Beobachtung: \(kvoEvents)×, Mitteilungen: \(notificationEvents)×)"
+            : "nein"
+    }
 
     func start(in view: UIView, onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
         stop()
         self.onDown = onDown
         self.onUp = onUp
+        started = true
+        kvoEvents = 0
+        notificationEvents = 0
         volumeView.alpha = 0.01
         view.addSubview(volumeView)
+        UIApplication.shared.beginReceivingRemoteControlEvents()
         let session = AVAudioSession.sharedInstance()
         try? session.setActive(true)
         original = session.outputVolume
@@ -791,18 +815,37 @@ final class VolumeButtonWatcher: NSObject {
         if abs(baseline - original) > 0.001 { setSystemVolume(baseline) }
         observation = session.observe(\.outputVolume, options: [.new]) { [weak self] _, change in
             guard let self = self, let v = change.newValue else { return }
-            if abs(v - self.baseline) < 0.01 { return } // eigenes Zurücksetzen
-            let down = v < self.baseline
             DispatchQueue.main.async {
-                if down { self.onDown?() } else { self.onUp?() }
-                self.setSystemVolume(self.baseline)
+                self.kvoEvents += 1
+                self.handle(v)
             }
+        }
+        notificationToken = NotificationCenter.default.addObserver(
+            forName: Notification.Name("SystemVolumeDidChange"), object: nil, queue: .main
+        ) { [weak self] note in
+            guard let self = self, let info = note.userInfo else { return }
+            if let reason = info["Reason"] as? String, reason != "ExplicitVolumeChange" { return }
+            guard let v = (info["Volume"] as? NSNumber)?.floatValue else { return }
+            self.notificationEvents += 1
+            self.handle(v)
         }
     }
 
+    /// Nur auf dem Main-Thread
+    private func handle(_ v: Float) {
+        if abs(v - baseline) < 0.01 { return } // eigenes Zurücksetzen
+        // beide Wege melden denselben Druck – nur einmal auswerten
+        if Date().timeIntervalSince(lastHandled) < 0.25 { return }
+        lastHandled = Date()
+        if v < baseline { onDown?() } else { onUp?() }
+        setSystemVolume(baseline)
+    }
+
     func stop() {
-        guard observation != nil else { return }
+        guard observation != nil || notificationToken != nil else { return }
         observation = nil
+        if let t = notificationToken { NotificationCenter.default.removeObserver(t) }
+        notificationToken = nil
         setSystemVolume(original)
         let view = volumeView
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { view.removeFromSuperview() }
