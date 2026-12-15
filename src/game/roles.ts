@@ -58,7 +58,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🧑‍🌾',
     team: 'dorf',
     expansion: false,
-    short: 'Finde die Werwölfe und stimme sie tagsüber aus dem Dorf.',
+    short:
+      'Du hast keine Fähigkeit. Diskutiere tagsüber mit, finde die Werwölfe und stimme gegen sie.',
     description:
       'Hat keine besondere Fähigkeit. Diskutiert tagsüber mit, verdächtigt und stimmt ab. Das Dorf gewinnt, wenn alle Werwölfe tot sind.',
   },
@@ -68,7 +69,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🐺',
     team: 'werwolf',
     expansion: false,
-    short: 'Fresst jede Nacht gemeinsam einen Dorfbewohner. Bleibt unerkannt.',
+    short:
+      'Wach nachts mit den anderen Werwölfen auf und zeigt gemeinsam auf ein Opfer, das ihr töten wollt. Tagsüber spielst du einen harmlosen Dorfbewohner.',
     description:
       'Erwacht jede Nacht mit den anderen Werwölfen. Gemeinsam zeigen sie auf ein Opfer. Tagsüber tun sie so, als wären sie harmlose Dorfbewohner. Die Werwölfe gewinnen, wenn nur noch Werwölfe leben.',
     night: {
@@ -84,7 +86,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🔮',
     team: 'dorf',
     expansion: false,
-    short: 'Sieh jede Nacht die Karte eines Spielers an.',
+    short:
+      'Zeig jede Nacht auf einen Spieler, der Erzähler zeigt dir seine Rolle. Hilf dem Dorf, ohne dich zu verraten.',
     description:
       'Erwacht jede Nacht und zeigt auf einen Spieler. Der Erzähler zeigt ihr dessen Rolle. Sie muss ihr Wissen geschickt einsetzen, ohne sich zu verraten.',
     night: {
@@ -100,7 +103,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🧙‍♀️',
     team: 'dorf',
     expansion: false,
-    short: 'Du hast einen Heiltrank und einen Gifttrank – je einmal pro Spiel.',
+    short:
+      'Nachts zeigt dir der Erzähler das Opfer. Einmal im Spiel darfst du das Opfer heilen und einmal jemanden töten.',
     description:
       'Erwacht nach den Werwölfen. Der Erzähler zeigt ihr das Opfer. Mit dem Heiltrank kann sie es retten, mit dem Gifttrank einen Spieler töten. Jeder Trank wirkt nur einmal im Spiel. Sie darf beide Tränke in derselben Nacht benutzen.',
     night: {
@@ -116,9 +120,10 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🏹',
     team: 'dorf',
     expansion: false,
-    short: 'Wenn du stirbst, nimmst du sofort einen Spieler mit in den Tod.',
+    short:
+      'Töten dich die Werwölfe oder das Dorf, zeigst du sofort auf einen Spieler. Er wird mit dir sterben.',
     description:
-      'Stirbt der Jäger – egal wie –, zeigt er sofort auf einen Spieler. Dieser stirbt ebenfalls.',
+      'Wird der Jäger von den Werwölfen getötet oder vom Dorf hingerichtet, zeigt er sofort auf einen Spieler. Dieser stirbt ebenfalls. Per Hausregel schießt er bei jedem Tod.',
   },
   amor: {
     id: 'amor',
@@ -127,7 +132,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '💘',
     team: 'dorf',
     expansion: false,
-    short: 'Bestimme in der ersten Nacht zwei Verliebte.',
+    short:
+      'Zeig in der ersten Nacht auf zwei Spieler, du kannst auch auf dich selbst zeigen. Sie sind verliebt: Stirbt einer, stirbt der andere mit.',
     description:
       'Erwacht nur in der ersten Nacht und bestimmt zwei Spieler (auch sich selbst) als Liebespaar. Stirbt einer der Verliebten, stirbt der andere sofort aus Kummer. Gehören beide verschiedenen Lagern an, gewinnen sie nur, wenn sie als Letzte übrig sind.',
     night: {
@@ -143,7 +149,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '👧',
     team: 'dorf',
     expansion: true,
-    short: 'Du darfst nachts heimlich blinzeln, wenn die Werwölfe wach sind.',
+    short:
+      'Sind die Werwölfe wach, darfst du heimlich blinzeln. Lass dich nicht dabei erwischen. (Du darfst nur schauen, wenn die Werwölfe wach sind!)',
     description:
       'Darf während der Werwolf-Phase heimlich die Augen einen Spalt öffnen. Wird sie dabei von einem Werwolf erwischt, kann sie zum nächsten Opfer werden.',
   },
@@ -154,7 +161,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🦹',
     team: 'dorf',
     expansion: true,
-    short: 'In der ersten Nacht darfst du deine Karte gegen eine von zwei Zusatzkarten tauschen.',
+    short:
+      'In der ersten Nacht zeigt dir der Erzähler zwei Karten. Du darfst eine nehmen und spielst dann diese Rolle.',
     description:
       'Im Spiel sind zwei Karten mehr als Spieler. Der Dieb sieht in der ersten Nacht die beiden übrigen Karten und darf eine davon nehmen. Er spielt dann diese Rolle. Sind beide Karten Werwölfe, muss er einen nehmen. Tauscht er nicht, ist er ein einfacher Dorfbewohner.',
     night: {
@@ -170,13 +178,14 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🦊',
     team: 'dorf',
     expansion: true,
-    short: 'Erschnüffle jede Nacht, ob unter drei Nachbarn ein Werwolf ist.',
+    short:
+      'Zeig jede Nacht auf drei Spieler. Der Erzähler sagt dir, ob unter ihnen ein Werwolf ist. Ist keiner dabei, verlierst du deine Gabe.',
     description:
-      'Erwacht jede Nacht und zeigt auf einen Spieler. Ist dieser oder einer seiner beiden lebenden Nachbarn ein Werwolf, nickt der Erzähler. Ist keiner der drei ein Werwolf, verliert der Fuchs seine Gabe für den Rest des Spiels.',
+      'Erwacht jede Nacht und zeigt auf drei Spieler. Ist mindestens einer davon ein Werwolf, nickt der Erzähler. Ist keiner der drei ein Werwolf, verliert der Fuchs seine Gabe für den Rest des Spiels.',
     night: {
       order: 50,
       when: 'every',
-      wake: 'Fuchs, öffne deine Augen. Zeige auf einen Spieler, an dem du schnüffeln willst.',
+      wake: 'Fuchs, öffne deine Augen. Zeige auf drei Spieler, bei denen du schnüffeln willst.',
       sleep: 'Fuchs, schließe deine Augen.',
     },
   },
@@ -187,7 +196,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🤍',
     team: 'solo',
     expansion: true,
-    short: 'Du jagst mit den Werwölfen, willst aber als Einziger überleben.',
+    short:
+      'Du wachst mit den Werwölfen auf. Jede zweite Nacht darfst du allein einen Werwolf töten. Du gewinnst nur, wenn du als Letzter übrig bist.',
     description:
       'Erwacht jede Nacht mit den Werwölfen. In jeder zweiten Nacht erwacht er danach allein und darf einen Werwolf töten. Er gewinnt nur, wenn er als Letzter überlebt.',
     night: {
@@ -203,7 +213,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '👹',
     team: 'werwolf',
     expansion: true,
-    short: 'Einmal im Spiel kannst du das Opfer der Werwölfe zum Werwolf machen.',
+    short:
+      'Du bist ein Werwolf. Einmal im Spiel kannst du das ausgewählte Opfer infizieren: Es stirbt nicht, sondern wird Werwolf.',
     description:
       'Ist ein Werwolf. Einmal pro Spiel kann er, nachdem die Werwölfe ihr Opfer gewählt haben, entscheiden, es zu infizieren statt zu fressen. Das Opfer stirbt nicht, wird heimlich zum Werwolf und behält seine bisherige Fähigkeit.',
     night: {
@@ -219,7 +230,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🤪',
     team: 'dorf',
     expansion: true,
-    short: 'Wirst du vom Dorf verurteilt, überlebst du – verlierst aber dein Stimmrecht.',
+    short:
+      'Verurteilt dich das Dorf, zeig deine Karte. Du überlebst, darfst aber nicht mehr abstimmen.',
     description:
       'Wird der Dorfdepp vom Dorf zum Tode verurteilt, deckt er seine Karte auf und das Dorf verschont ihn. Er bleibt im Spiel, darf aber nicht mehr abstimmen. Wird er ein zweites Mal verurteilt, stirbt er.',
   },
@@ -229,7 +241,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '👵',
     team: 'dorf',
     expansion: true,
-    short: 'Du überlebst den ersten Angriff der Werwölfe.',
+    short:
+      'Du überlebst den ersten Angriff der Werwölfe. Wählen die Dorfbewohner dich raus, verlieren alle Dorfbewohner ihre Fähigkeiten.',
     description:
       'Übersteht den ersten Angriff der Werwölfe. Wird sie vom Dorf, vom Jäger oder von der Hexe getötet, verlieren alle Dorfbewohner ihre besonderen Fähigkeiten.',
   },
@@ -239,7 +252,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🛡️',
     team: 'dorf',
     expansion: true,
-    short: 'Beschütze jede Nacht einen Spieler vor den Werwölfen.',
+    short:
+      'Zeig jede Nacht auf einen Spieler, auch dich selbst, den du vor den Werwölfen schützt. Nie zweimal hintereinander denselben.',
     description:
       'Erwacht jede Nacht vor den Werwölfen und beschützt einen Spieler (auch sich selbst). Diesen können die Werwölfe in dieser Nacht nicht töten. Er darf nicht zwei Nächte hintereinander denselben Spieler schützen. Gegen den Gifttrank hilft der Schutz nicht.',
     night: {
@@ -255,7 +269,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '⚔️',
     team: 'dorf',
     expansion: true,
-    short: 'Fressen dich die Werwölfe, stirbt der nächste Werwolf zu deiner Linken.',
+    short:
+      'Fressen dich die Werwölfe, stirbt in der nächsten Nacht der erste Werwolf zu deiner Linken.',
     description:
       'Wird der Ritter von den Werwölfen getötet, steckt sich der erste Werwolf zu seiner Linken am rostigen Schwert an und stirbt in der folgenden Nacht. Die Spielerliste gilt als Sitzreihenfolge im Uhrzeigersinn: links ist der nächste Spieler in der Liste.',
   },
@@ -265,7 +280,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🐻',
     team: 'dorf',
     expansion: true,
-    short: 'Jeden Morgen brummt dein Bär, wenn neben dir ein Werwolf sitzt.',
+    short:
+      'Du musst nichts tun. Sitzt ein Werwolf direkt neben dir, macht der Erzähler ein Brummgeräusch, damit du weißt, dass ein Werwolf neben dir sitzt.',
     description:
       'Jeden Morgen brummt der Bär, wenn mindestens einer der beiden lebenden Sitznachbarn des Bärenführers ein Werwolf ist. Der Erzähler brummt dann laut.',
   },
@@ -275,7 +291,8 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🧒',
     team: 'dorf',
     expansion: true,
-    short: 'Wähle ein Vorbild. Stirbt es, wirst du zum Werwolf.',
+    short:
+      'Zeig in der ersten Nacht auf dein Vorbild. Solange es lebt, gehörst du zum Dorf. Stirbt es, wirst du Werwolf.',
     description:
       'Wählt in der ersten Nacht ein Vorbild. Solange das Vorbild lebt, ist das wilde Kind ein Dorfbewohner. Stirbt das Vorbild, wird das wilde Kind zum Werwolf und erwacht ab dann mit den Werwölfen.',
     night: {

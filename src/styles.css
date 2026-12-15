@@ -1862,3 +1862,7 @@ span.avatar {
 .segmented--3 {
   grid-template-columns: 1fr 1fr 1fr;
 }
+.role-under__icon {
+  width: 104px;
+  height: 104px;
+}

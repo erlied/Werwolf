@@ -790,14 +790,16 @@ export function submit(state: GameState, input: Input): GameState {
       break;
 
     case 'fox': {
-      if (ids.length !== 1) return state;
-      const target = player(s, ids[0])!;
-      const { left, right } = neighbors(s, target.id);
-      const found = [target, left, right].some((p) => p && isWerewolf(s, p));
+      const need = Math.min(3, alivePlayers(s).length);
+      if (ids.length !== need) return state;
+      const found = ids.some((id) => {
+        const p = player(s, id);
+        return !!p && isWerewolf(s, p);
+      });
       if (!found) s.foxActive = false;
-      s.log.push(`Fuchs schnüffelt bei ${target.name}: ${found ? 'Werwolf in der Nähe' : 'nichts – verliert die Gabe'}.`);
+      s.log.push(`Fuchs schnüffelt bei ${nameOf(s, ids[0])}, ${ids.slice(1).map((id) => nameOf(s, id)).join(', ')}: ${found ? 'Werwolf dabei' : 'kein Werwolf – verliert die Gabe'}.`);
       s.phaseDone += 1;
-      s.current = { kind: 'fox_result', pid: target.id, result: found };
+      s.current = { kind: 'fox_result', pid: ids[0], result: found };
       return s;
     }
     case 'fox_result':
@@ -1127,23 +1129,21 @@ export function getPrompt(s: GameState): Prompt {
 
     case 'fox': {
       read = wake('fuchs');
-      hint = `Fuchs: ${groupNames(powered(s, 'fuchs'))}. Geprüft werden der Spieler und seine beiden lebenden Nachbarn.`;
+      const foxNeed = Math.min(3, aliveIds.length);
+      hint = `Fuchs: ${groupNames(powered(s, 'fuchs'))}. Er zeigt auf ${foxNeed} Spieler.`;
       input = {
         type: 'players',
-        min: 1,
-        max: 1,
+        min: foxNeed,
+        max: foxNeed,
         candidates: aliveIds,
-        confirm: (ids) => {
-          const { left, right } = neighbors(s, ids[0]);
-          return `Der Fuchs schnüffelt bei ${names(ids)} (Nachbarn: ${[right, left].filter(Boolean).map((x) => x!.name).join(' und ')}).`;
-        },
+        confirm: (ids) => `Der Fuchs schnüffelt bei ${names(ids)}.`,
       };
       break;
     }
     case 'fox_result':
       big = step.result
-        ? { emoji: '👍', label: 'Ja – ein Werwolf ist in der Nähe', icon: 'fuchs-ja' }
-        : { emoji: '👎', label: 'Kein Werwolf in der Nähe', icon: 'fuchs-nein' };
+        ? { emoji: '👍', label: 'Ja – ein Werwolf ist dabei', icon: 'fuchs-ja' }
+        : { emoji: '👎', label: 'Kein Werwolf dabei', icon: 'fuchs-nein' };
       hint = step.result
         ? 'Nicke dem Fuchs zu.'
         : 'Schüttle den Kopf. Der Fuchs verliert seine Gabe für den Rest des Spiels.';

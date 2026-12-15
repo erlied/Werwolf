@@ -563,17 +563,18 @@ describe('Extras', () => {
     expect(player(s, 'cleo')!.deathCause).toBe('ritter');
   });
 
-  it('Fuchs findet Werwolf unter Nachbarn oder verliert die Gabe', () => {
+  it('Fuchs zeigt auf drei Spieler: Werwolf dabei oder Gabe weg', () => {
     // Anna Fuchs, Ben Dorf, Cleo Dorf, Dana Werwolf, Emil Dorf, Finn Dorf
     let s = game(['fuchs', 'dorfbewohner', 'dorfbewohner', 'werwolf', 'dorfbewohner', 'dorfbewohner']);
     s = next(s, 'night_start');
-    s = pick(s, 'fox', 'Cleo');
+    expect(submit(s, { type: 'players', ids: ['ben'] })).toBe(s); // zu wenige
+    s = pick(s, 'fox', 'Ben', 'Dana', 'Finn');
     expectStep(s, 'fox_result');
     expect(s.current.result).toBe(true);
     s = next(s, 'fox_result');
     s = setPhase(s, 'night');
     s = next(s, 'night_start');
-    s = pick(s, 'fox', 'Ben');
+    s = pick(s, 'fox', 'Ben', 'Cleo', 'Emil');
     expect(s.current.result).toBe(false);
     expect(s.foxActive).toBe(false);
   });

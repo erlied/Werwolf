@@ -20,7 +20,7 @@ const PICK_TITLE: Partial<Record<StepKind, string>> = {
   cupid: 'Wen hat Amor verliebt gemacht?',
   wildchild: 'Wer ist das Vorbild?',
   seer: 'Wen will die Seherin sehen?',
-  fox: 'Bei wem schnüffelt der Fuchs?',
+  fox: 'Auf wen zeigt der Fuchs?',
   guard: 'Wen beschützt der Heiler?',
   wolves: 'Wen haben die Werwölfe gewählt?',
   whitewolf: 'Wen tötet der Weiße Werwolf?',
@@ -256,7 +256,7 @@ function PickStage({
           <Icon className="grid-head__icon" name={prompt.icon} emoji={prompt.emoji} size={40} />
           {PICK_TITLE[prompt.kind] ?? prompt.title}
         </h2>
-        <p>{need === 2 ? `Tippe ${need} Spieler an (${sel.length}/2).` : 'Tippe den Spieler an, auf den gezeigt wurde.'}</p>
+        <p>{need && need > 1 ? `Tippe ${need} Spieler an (${sel.length}/${need}).` : 'Tippe den Spieler an, auf den gezeigt wurde.'}</p>
       </div>
       <div className="scroll">
         <div className="player-grid" role="group" aria-label="Lebende Spieler">

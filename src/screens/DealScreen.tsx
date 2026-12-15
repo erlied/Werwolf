@@ -34,7 +34,7 @@ export function DealScreen({
     setSeen(false);
   }, [index]);
 
-  const maxLift = () => (cardRef.current?.offsetHeight ?? 400) * 0.78;
+  const maxLift = () => (cardRef.current?.offsetHeight ?? 400) * 0.9;
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
