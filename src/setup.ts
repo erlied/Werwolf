@@ -1,5 +1,5 @@
 // Prüfung der Spieler-/Rollenauswahl vor dem Start (ohne UI)
-import { requiredCards } from './game/engine';
+import { requiredCards, shuffleArray } from './game/engine';
 import { ROLE_LIST, ROLES, type RoleId } from './game/roles';
 import type { Roster } from './storage';
 
@@ -46,4 +46,56 @@ export function validateSetup(roster: Roster): SetupCheck {
   const wolves = deck.filter((r) => ROLES[r].team === 'werwolf' || r === 'weisserwolf').length;
   if (wolves === 0) return { ...base, ok: false, message: 'Es braucht mindestens einen Werwolf.' };
   return { ...base, ok: true, message: `${players.length} Spieler, ${deck.length} Rollen – passt!` };
+}
+
+/**
+ * Nur gültige Voreinstellungen: Person spielt mit und die Rolle ist in den Zählern noch frei.
+ * Zuteilungen, die nicht mehr passen (Zähler geändert, Person setzt aus), fallen weg.
+ */
+export function validPreset(roster: Roster): Record<string, RoleId> {
+  const left: Partial<Record<RoleId, number>> = { ...roster.roles };
+  const out: Record<string, RoleId> = {};
+  for (const p of roster.players) {
+    if (!p.active) continue;
+    const r = roster.preset.roles[p.id];
+    if (!r || !(left[r] ?? 0)) continue;
+    left[r] = (left[r] ?? 0) - 1;
+    out[p.id] = r;
+  }
+  return out;
+}
+
+/** Rollen, die für eine Person noch wählbar sind (ohne ihre eigene aktuelle Wahl mitzuzählen) */
+export function freeRolesFor(roster: Roster, playerId: string): RoleId[] {
+  const taken = validPreset(roster);
+  delete taken[playerId];
+  const left: Partial<Record<RoleId, number>> = { ...roster.roles };
+  Object.values(taken).forEach((r) => (left[r] = (left[r] ?? 0) - 1));
+  return ROLE_LIST.filter((r) => (left[r.id] ?? 0) > 0).map((r) => r.id);
+}
+
+/**
+ * Kartenstapel in Spielerreihenfolge (Karte i = Spieler i, Rest = Dieb-Zusatzkarten).
+ * Feste Rollen gehen an ihre Personen, alles andere wird gemischt.
+ */
+export function orderedDeck(roster: Roster, usePreset: boolean, rng: () => number = Math.random): RoleId[] {
+  const players = roster.players.filter((p) => p.active);
+  const deck = deckFromRoles(roster.roles);
+  const fixed = usePreset ? validPreset(roster) : {};
+  for (const r of Object.values(fixed)) deck.splice(deck.indexOf(r), 1);
+  const rest = shuffleArray(deck, rng);
+  const ordered = players.map((p) => fixed[p.id] ?? rest.shift()!);
+  return [...ordered, ...rest];
+}
+
+/** Tippmuster: 2× schnell – Pause – 2× schnell – Pause – 2× schnell */
+export const TAP_FAST_MS = 400;
+export const TAP_PAUSE_MAX_MS = 1500;
+export function isSecretPattern(times: number[]): boolean {
+  if (times.length < 6) return false;
+  const t = times.slice(-6);
+  const d = t.slice(1).map((x, i) => x - t[i]);
+  const fast = (x: number) => x < TAP_FAST_MS;
+  const pause = (x: number) => x >= TAP_FAST_MS && x <= TAP_PAUSE_MAX_MS;
+  return fast(d[0]) && pause(d[1]) && fast(d[2]) && pause(d[3]) && fast(d[4]);
 }

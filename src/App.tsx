@@ -9,7 +9,7 @@ import {
   type Roster,
   type Session,
 } from './storage';
-import { deckFromRoles, validateSetup } from './setup';
+import { orderedDeck, validateSetup } from './setup';
 import { StartScreen } from './screens/StartScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -45,7 +45,14 @@ export function App() {
     const v = validateSetup(roster);
     if (!v.ok) return;
     const players = roster.players.filter((p) => p.active).map((p) => ({ id: p.id, name: p.name.trim() }));
-    const state = newGame({ players, deck: deckFromRoles(roster.roles), settings: roster.settings });
+    const state = newGame({
+      players,
+      deck: orderedDeck(roster, roster.preset.active),
+      settings: roster.settings,
+      shuffle: false,
+    });
+    // Voreinstellung gilt nur für eine Runde
+    if (roster.preset.active) setRoster({ ...roster, preset: { ...roster.preset, active: false } });
     setSaved(null);
     setSession({ store: createStore(state), screen: 'deal', dealIndex: 0 });
   };
@@ -113,6 +120,7 @@ export function App() {
   return (
     <StartScreen
       roster={roster}
+      setRoster={setRoster}
       onPlayers={() => setMenu('setup')}
       onSettings={() => setMenu('settings')}
       onStart={startGame}

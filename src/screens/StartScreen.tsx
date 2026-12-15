@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { PresetSheet } from '../components/PresetSheet';
 import { Icon } from '../components/Icon';
 import cardArt from '../assets/card-art.webp';
 import { Dialog } from '../components/Sheet';
 import type { Roster } from '../storage';
-import { validateSetup } from '../setup';
+import { isSecretPattern, validateSetup } from '../setup';
 
 export function StartScreen({
   roster,
+  setRoster,
   onPlayers,
   onSettings,
   onStart,
@@ -15,6 +17,7 @@ export function StartScreen({
   onDiscardResume,
 }: {
   roster: Roster;
+  setRoster: (r: Roster) => void;
   onPlayers: () => void;
   onSettings: () => void;
   onStart: () => void;
@@ -23,13 +26,24 @@ export function StartScreen({
   onDiscardResume: () => void;
 }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [secret, setSecret] = useState(false);
+  const taps = useRef<number[]>([]);
+  const onArtTap = () => {
+    const now = performance.now();
+    taps.current = [...taps.current, now].slice(-6);
+    if (isSecretPattern(taps.current)) {
+      taps.current = [];
+      setSecret(true);
+    }
+  };
   const v = validateSetup(roster);
   const active = roster.players.filter((p) => p.active).length;
   return (
     <main className="screen screen--petrol start">
       <div className="scroll" style={{ width: '100%' }}>
-        <div className="start__art">
+        <div className="start__art" onPointerDown={onArtTap}>
           <img src={cardArt} alt="Wolf heult vor dem Vollmond im Wald" draggable={false} />
+          {roster.preset.active && <span className="secret-dot" />}
         </div>
         <h1>Werwölfe</h1>
         <p className="start__sub">Erzähler-Hilfe für Düsterwald</p>
@@ -84,6 +98,7 @@ export function StartScreen({
           {resume ? 'Neues Spiel starten' : 'Spiel starten'}
         </button>
       </div>
+      {secret && <PresetSheet roster={roster} setRoster={setRoster} onClose={() => setSecret(false)} />}
       {confirmDiscard && (
         <Dialog
           title="Gespeichertes Spiel verwerfen?"

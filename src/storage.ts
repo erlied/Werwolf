@@ -11,10 +11,18 @@ export interface RosterPlayer {
   active: boolean;
 }
 
+/** Geheime Voreinstellung: feste Rollen für einzelne Personen (gilt nur für die nächste Runde) */
+export interface Preset {
+  active: boolean;
+  /** Spieler-ID → feste Rolle */
+  roles: Record<string, RoleId>;
+}
+
 export interface Roster {
   players: RosterPlayer[];
   roles: Partial<Record<RoleId, number>>;
   settings: Settings;
+  preset: Preset;
 }
 
 export type SessionScreen = 'deal' | 'ready' | 'game';
@@ -51,12 +59,18 @@ export function loadRoster(): Roster {
         players: Array.isArray(r.players) ? r.players.filter((p) => p && p.id && typeof p.name === 'string') : [],
         roles: r.roles ?? { ...DEFAULT_ROLES },
         settings: { ...DEFAULT_SETTINGS, ...r.settings },
+        preset: { active: !!r.preset?.active, roles: r.preset?.roles ?? {} },
       };
     }
   } catch {
     /* kaputte Daten ignorieren */
   }
-  return { players: [], roles: { ...DEFAULT_ROLES }, settings: { ...DEFAULT_SETTINGS } };
+  return {
+    players: [],
+    roles: { ...DEFAULT_ROLES },
+    settings: { ...DEFAULT_SETTINGS },
+    preset: { active: false, roles: {} },
+  };
 }
 
 export function saveRoster(r: Roster) {
