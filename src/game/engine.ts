@@ -12,15 +12,18 @@ export interface Settings {
   witchSelfHeal: boolean;
   /** Am 1. Tag wird ein Hauptmann gewählt */
   captainElection: boolean;
-  /** Verliebte zeigen sich in der ersten Nacht gegenseitig ihre Karten */
+  /** Verliebte zeigen sich in der ersten Nacht gegenseitig ihre Karten (Anleitung: nein) */
   loversShowCards: boolean;
+  /** Jäger schießt bei jedem Tod (Anleitung: nur bei Werwölfen oder Hinrichtung) */
+  hunterAlways: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   revealRoles: true,
   witchSelfHeal: true,
   captainElection: true,
-  loversShowCards: true,
+  loversShowCards: false,
+  hunterAlways: false,
 };
 
 export type DeathCause =
@@ -474,8 +477,10 @@ function kill(s: GameState, id: string, cause: DeathCause, deaths: Death[]): Ste
       s.log.push(`${child.name} (Wildes Kind) wird zum Werwolf.`);
     }
   }
-  // Jäger schießt
-  if (p.role === 'jaeger' && hasPower(s, p)) {
+  // Jäger schießt – laut Anleitung nur, wenn ihn die Werwölfe oder das Dorf töten
+  const hunterShoots =
+    s.settings.hunterAlways || cause === 'wolves' || cause === 'vote' || cause === 'admin';
+  if (p.role === 'jaeger' && hasPower(s, p) && hunterShoots) {
     follow.push({ kind: 'hunter', pid: id });
   }
   // Hauptmann bestimmt Nachfolger

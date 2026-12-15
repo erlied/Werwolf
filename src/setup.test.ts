@@ -72,6 +72,10 @@ describe('Rollen an Spielerzahl anpassen', () => {
     expect(r).toEqual({ werwolf: 1, seherin: 1, hexe: 1, jaeger: 1 });
   });
 
+  it('Werwolf-Zahl nach Tabelle der Anleitung', () => {
+    expect([7, 8, 11, 12, 18, 19, 23].map(wolfCount)).toEqual([1, 2, 2, 3, 3, 4, 5]);
+  });
+
   it('mit Dieb zwei Karten mehr, Urwolf zählt zu den Wölfen', () => {
     const r = fitRoles({ dieb: 1, urwolf: 1, werwolf: 1, seherin: 1 }, 10);
     expect(sum(r)).toBe(12);

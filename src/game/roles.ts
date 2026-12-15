@@ -311,13 +311,13 @@ export const TEAM_LABEL: Record<Team, string> = {
 };
 
 /**
- * Anzahl Werwölfe je Spielerzahl. Orientiert an der üblichen Empfehlung des Grundspiels
- * (8–11 Spieler: 2, 12–17: 3, 18: 4) und darüber etwa jeder fünfte Spieler.
+ * Anzahl Werwölfe je Spielerzahl nach der Tabelle der Anleitung (S. 10):
+ * 8–11 Spieler: 2, 12–18: 3. Darunter 1, darüber etwa jeder fünfte Spieler (mindestens 4).
  */
 export function wolfCount(players: number): number {
   if (players <= 7) return 1;
   if (players <= 11) return 2;
-  if (players <= 17) return 3;
+  if (players <= 18) return 3;
   return Math.max(4, Math.round(players / 5));
 }
 

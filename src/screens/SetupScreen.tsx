@@ -112,8 +112,12 @@ export function SetupScreen({
 
   const setCount = (id: RoleId, n: number) => {
     const max = ROLES[id].single ? 1 : 40;
+    const before = roster.roles[id] ?? 0;
     const roles = { ...roster.roles, [id]: Math.max(0, Math.min(max, n)) };
-    if (!roles[id]) delete roles[id];
+    // Anleitung: Mit dem Dieb kommen zwei zusätzliche Dorfbewohner-Karten ins Spiel
+    if (id === 'dieb' && before === 0 && roles.dieb === 1) roles.dorfbewohner = (roles.dorfbewohner ?? 0) + 2;
+    if (id === 'dieb' && before === 1 && !roles.dieb) roles.dorfbewohner = Math.max(0, (roles.dorfbewohner ?? 0) - 2);
+    for (const k of Object.keys(roles) as RoleId[]) if (!roles[k]) delete roles[k];
     setRoster({ ...roster, roles, roleBase: roles });
   };
 

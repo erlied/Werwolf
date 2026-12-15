@@ -25,7 +25,12 @@ export interface Roster {
   roleBase?: Partial<Record<RoleId, number>>;
   settings: Settings;
   preset: Preset;
+  /** Version der gespeicherten Hausregeln (für einmalige Umstellungen) */
+  settingsVersion?: number;
 }
+
+/** v2: Standards an die Anleitung angepasst (Verliebte zeigen keine Karten, Jäger nur bei Wölfen/Dorf) */
+const SETTINGS_VERSION = 2;
 
 export type SessionScreen = 'deal' | 'ready' | 'game';
 
@@ -61,7 +66,11 @@ export function loadRoster(): Roster {
         players: Array.isArray(r.players) ? r.players.filter((p) => p && p.id && typeof p.name === 'string') : [],
         roles: r.roles ?? { ...DEFAULT_ROLES },
         roleBase: r.roleBase,
-        settings: { ...DEFAULT_SETTINGS, ...r.settings },
+        settings:
+          r.settingsVersion === SETTINGS_VERSION
+            ? { ...DEFAULT_SETTINGS, ...r.settings }
+            : { ...DEFAULT_SETTINGS, ...r.settings, loversShowCards: false, hunterAlways: false },
+        settingsVersion: SETTINGS_VERSION,
         preset: { active: !!r.preset?.active, roles: r.preset?.roles ?? {} },
       };
     }
@@ -73,6 +82,7 @@ export function loadRoster(): Roster {
     roles: { ...DEFAULT_ROLES },
     settings: { ...DEFAULT_SETTINGS },
     preset: { active: false, roles: {} },
+    settingsVersion: SETTINGS_VERSION,
   };
 }
 

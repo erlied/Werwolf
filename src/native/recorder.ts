@@ -15,8 +15,6 @@ export const QUALITY_LABEL: Record<Quality, string> = {
 };
 
 export interface RecordingSettings {
-  /** 3-Finger-Geste aktiv */
-  gesture: boolean;
   camera: Camera;
   quality: Quality;
 }
@@ -26,6 +24,7 @@ interface RecorderPlugin {
   start(opts: { camera: Camera; quality: Quality }): Promise<{ recording: boolean }>;
   stop(): Promise<{ recording: boolean }>;
   status(): Promise<{ recording: boolean }>;
+  setConfig(opts: { camera: Camera; quality: Quality; unlocked: boolean }): Promise<void>;
   addListener(
     event: 'state',
     cb: (d: { recording: boolean; reason?: string }) => void,
@@ -38,7 +37,43 @@ const Recorder = registerPlugin<RecorderPlugin>('Recorder');
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
 const KEY = 'werwolf.recording.v1';
-export const DEFAULT_RECORDING: RecordingSettings = { gesture: true, camera: 'back', quality: '4k30' };
+export const DEFAULT_RECORDING: RecordingSettings = { camera: 'back', quality: '4k30' };
+
+// ---------------------------------------------------------------- Freischaltung per Code
+
+const UNLOCK_KEY = 'werwolf.camera.unlocked';
+const UNLOCK_CODE = '0300';
+
+export function isCameraUnlocked(): boolean {
+  try {
+    return localStorage.getItem(UNLOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Prüft den Code und schaltet die Kamera dauerhaft frei */
+export function unlockCamera(code: string): boolean {
+  if (code.trim() !== UNLOCK_CODE) return false;
+  try {
+    localStorage.setItem(UNLOCK_KEY, '1');
+  } catch {
+    /* egal */
+  }
+  void syncNativeConfig();
+  return true;
+}
+
+/** Gibt Kamera, Qualität und Freischaltung an die iPhone-App weiter (für die Action-Taste) */
+export async function syncNativeConfig(): Promise<void> {
+  if (!isNativeApp()) return;
+  const s = loadRecordingSettings();
+  try {
+    await Recorder.setConfig({ camera: s.camera, quality: s.quality, unlocked: isCameraUnlocked() });
+  } catch {
+    /* ältere App-Version */
+  }
+}
 
 export function loadRecordingSettings(): RecordingSettings {
   try {
@@ -56,6 +91,7 @@ export function saveRecordingSettings(s: RecordingSettings) {
   } catch {
     /* egal */
   }
+  void syncNativeConfig();
 }
 
 export async function availableQualities(camera: Camera): Promise<Quality[]> {
@@ -109,27 +145,30 @@ export async function toggleRecording(): Promise<void> {
   }
 }
 
-/** Erkennt „drei Finger, dreimal tippen“ irgendwo auf dem Bildschirm */
-export function installThreeFingerGesture(onTrigger: () => void): () => void {
+/** Erkennt „zwei Finger, dreimal tippen“ irgendwo auf dem Bildschirm */
+export function installTwoFingerTripleTap(onTrigger: () => void): () => void {
   let taps: number[] = [];
-  let down = false;
+  let maxTouches = 0;
+  let downAt = 0;
   const start = (e: TouchEvent) => {
-    // iOS-eigene Drei-Finger-Gesten (Bearbeiten-Leiste) unterdrücken
-    if (e.touches.length >= 3 && e.cancelable) e.preventDefault();
-    if (e.touches.length >= 3 && !down) {
-      down = true;
-      const now = performance.now();
-      taps = [...taps.filter((t) => now - t < 1200), now];
+    if (maxTouches === 0) downAt = performance.now();
+    maxTouches = Math.max(maxTouches, e.touches.length);
+  };
+  const end = (e: TouchEvent) => {
+    if (e.touches.length > 0) return;
+    const now = performance.now();
+    if (maxTouches === 2 && now - downAt < 400) {
+      taps = [...taps.filter((t) => now - t < 1300), now];
       if (taps.length >= 3) {
         taps = [];
         onTrigger();
       }
+    } else {
+      taps = [];
     }
+    maxTouches = 0;
   };
-  const end = (e: TouchEvent) => {
-    if (e.touches.length === 0) down = false;
-  };
-  window.addEventListener('touchstart', start, { passive: false });
+  window.addEventListener('touchstart', start, { passive: true });
   window.addEventListener('touchend', end, { passive: true });
   window.addEventListener('touchcancel', end, { passive: true });
   return () => {

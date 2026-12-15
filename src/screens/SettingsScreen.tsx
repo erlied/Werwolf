@@ -29,7 +29,14 @@ const OPTIONS: { key: keyof Settings; icon: string; emoji: string; label: string
     icon: 'liebespaar',
     emoji: '💞',
     label: 'Verliebte zeigen sich die Karten',
-    hint: 'Aus: Die Verliebten erkennen sich nur, ihre Karten müssen sie sich nicht zeigen.',
+    hint: 'Laut Anleitung aus: Die Verliebten erkennen sich nur, ohne ihre Rolle zu verraten.',
+  },
+  {
+    key: 'hunterAlways',
+    icon: 'jaeger',
+    emoji: '🏹',
+    label: 'Jäger schießt bei jedem Tod',
+    hint: 'Laut Anleitung aus: Er schießt nur, wenn ihn die Werwölfe töten oder das Dorf ihn hinrichtet – nicht bei Gift oder Liebeskummer.',
   },
 ];
 

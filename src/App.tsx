@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fitRoles } from './game/roles';
-import { installThreeFingerGesture, isNativeApp, loadRecordingSettings, toggleRecording } from './native/recorder';
+import { installTwoFingerTripleTap, isCameraUnlocked, isNativeApp, isRecording, syncNativeConfig } from './native/recorder';
+import { CameraSheet } from './components/CameraSettings';
 import { apply, createStore, newGame, undo as undoStore, type GameState } from './game/engine';
 import {
   clearSession,
@@ -48,13 +49,16 @@ export function App() {
       return { ...r, roleBase: base, roles: fitRoles(base, activeCount) };
     });
   }, [activeCount]);
-  // Aufnahme: drei Finger, dreimal tippen (nur iPhone-App, abschaltbar im Geheimmenü)
+  // Kamera-Einstellungen: zwei Finger, dreimal tippen (nur iPhone-App, nach Freischaltung, nicht während der Aufnahme)
+  const [cameraSheet, setCameraSheet] = useState(false);
   useEffect(() => {
     if (!isNativeApp()) return;
-    return installThreeFingerGesture(() => {
-      if (loadRecordingSettings().gesture) void toggleRecording();
+    void syncNativeConfig();
+    return installTwoFingerTripleTap(() => {
+      if (isCameraUnlocked() && !isRecording()) setCameraSheet(true);
     });
   }, []);
+  const cameraOverlay = cameraSheet ? <CameraSheet onClose={() => setCameraSheet(false)} /> : null;
   useEffect(() => {
     if (session) saveSession(session);
   }, [session]);
@@ -92,68 +96,77 @@ export function App() {
     setSession((cur) => (cur ? { ...cur, store: undoStore(cur.store) } : cur));
   }, []);
 
-  if (session) {
-    const st = session.store.state;
-    if (session.screen === 'deal') {
-      return (
-        <DealScreen
-          state={st}
-          index={session.dealIndex}
-          onIndex={(i) => setSession({ ...session, dealIndex: i })}
-          onDone={() => setSession({ ...session, screen: 'ready' })}
-          onAbort={() => endSession('setup')}
-        />
-      );
+  const screen = (() => {
+    if (session) {
+      const st = session.store.state;
+      if (session.screen === 'deal') {
+        return (
+          <DealScreen
+            state={st}
+            index={session.dealIndex}
+            onIndex={(i) => setSession({ ...session, dealIndex: i })}
+            onDone={() => setSession({ ...session, screen: 'ready' })}
+            onAbort={() => endSession('setup')}
+          />
+        );
+      }
+      if (session.screen === 'ready') {
+        return (
+          <ReadyScreen
+            onStart={() => setSession({ ...session, screen: 'game' })}
+            onBack={() => setSession({ ...session, screen: 'deal' })}
+          />
+        );
+      }
+      if (st.phase === 'over') {
+        return (
+          <EndScreen
+            state={st}
+            onNewRound={() => endSession('setup')}
+            onHome={() => endSession('start')}
+            onUndo={undo}
+          />
+        );
+      }
+      return <GameScreen store={session.store} update={update} undo={undo} onAbortRound={() => endSession('setup')} />;
     }
-    if (session.screen === 'ready') {
-      return (
-        <ReadyScreen
-          onStart={() => setSession({ ...session, screen: 'game' })}
-          onBack={() => setSession({ ...session, screen: 'deal' })}
-        />
-      );
-    }
-    if (st.phase === 'over') {
-      return (
-        <EndScreen
-          state={st}
-          onNewRound={() => endSession('setup')}
-          onHome={() => endSession('start')}
-          onUndo={undo}
-        />
-      );
-    }
-    return <GameScreen store={session.store} update={update} undo={undo} onAbortRound={() => endSession('setup')} />;
-  }
 
-  if (menu === 'setup') {
-    return <SetupScreen roster={roster} setRoster={setRoster} onBack={() => setMenu('start')} onStart={startGame} />;
-  }
-  if (menu === 'settings') {
+    if (menu === 'setup') {
+      return <SetupScreen roster={roster} setRoster={setRoster} onBack={() => setMenu('start')} onStart={startGame} />;
+    }
+    if (menu === 'settings') {
+      return (
+        <SettingsScreen
+          settings={roster.settings}
+          onChange={(settings) => setRoster({ ...roster, settings })}
+          onBack={() => setMenu('start')}
+        />
+      );
+    }
     return (
-      <SettingsScreen
-        settings={roster.settings}
-        onChange={(settings) => setRoster({ ...roster, settings })}
-        onBack={() => setMenu('start')}
+      <StartScreen
+        roster={roster}
+        setRoster={setRoster}
+        onPlayers={() => setMenu('setup')}
+        onSettings={() => setMenu('settings')}
+        onStart={startGame}
+        resume={!!saved}
+        onResume={() => {
+          setSession(saved);
+          setSaved(null);
+        }}
+        onDiscardResume={() => {
+          clearSession();
+          setSaved(null);
+        }}
       />
     );
-  }
+  })();
+
   return (
-    <StartScreen
-      roster={roster}
-      setRoster={setRoster}
-      onPlayers={() => setMenu('setup')}
-      onSettings={() => setMenu('settings')}
-      onStart={startGame}
-      resume={!!saved}
-      onResume={() => {
-        setSession(saved);
-        setSaved(null);
-      }}
-      onDiscardResume={() => {
-        clearSession();
-        setSaved(null);
-      }}
-    />
+    <>
+      {screen}
+      {cameraOverlay}
+    </>
   );
 }

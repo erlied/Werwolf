@@ -3,6 +3,7 @@ import Capacitor
 import AVFoundation
 import Photos
 import UIKit
+import AppIntents
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -125,7 +126,11 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setConfig", returnType: CAPPluginReturnPromise),
     ]
+
+    /// Wurde die Action-Taste gedrückt, bevor das Plugin geladen war (Kaltstart)?
+    static var pendingToggle = false
 
     private let queue = DispatchQueue(label: "werwolf.recorder")
     private let segmentSeconds: Double = 600
@@ -145,6 +150,43 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.wasInterruptedNotification, object: nil)
         nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.runtimeErrorNotification, object: nil)
         nc.addObserver(self, selector: #selector(handleInterruption), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleToggleRequest), name: .werwolfToggleRecording, object: nil)
+        if RecorderPlugin.pendingToggle {
+            RecorderPlugin.pendingToggle = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self.toggleFromShortcut() }
+        }
+    }
+
+    // MARK: Action-Taste / Kurzbefehl
+
+    @objc func setConfig(_ call: CAPPluginCall) {
+        let d = UserDefaults.standard
+        d.set(call.getString("camera") ?? "back", forKey: "werwolf.camera")
+        d.set(call.getString("quality") ?? "4k30", forKey: "werwolf.quality")
+        d.set(call.getBool("unlocked") ?? false, forKey: "werwolf.unlocked")
+        call.resolve()
+    }
+
+    @objc private func handleToggleRequest(_ note: Notification) {
+        RecorderPlugin.pendingToggle = false
+        toggleFromShortcut()
+    }
+
+    private func toggleFromShortcut() {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "werwolf.unlocked") else {
+            DispatchQueue.main.async { CameraTools.vibrate(times: 3) }
+            return
+        }
+        queue.async {
+            if self.wantRecording {
+                self.stopAll(reason: "user")
+            } else {
+                let camera = d.string(forKey: "werwolf.camera") ?? "back"
+                let quality = d.string(forKey: "werwolf.quality") ?? "4k30"
+                Task { await self.beginRecording(camera: camera, presetId: quality, call: nil) }
+            }
+        }
     }
 
     // MARK: JS-Methoden
@@ -172,15 +214,34 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
     @objc func start(_ call: CAPPluginCall) {
         let camera = call.getString("camera") ?? "back"
         let presetId = call.getString("quality") ?? "4k30"
-        let preset = videoPresets.first { $0.id == presetId } ?? videoPresets[2]
-        Task {
+        Task { await self.beginRecording(camera: camera, presetId: presetId, call: call) }
+    }
+
+    /// Bestes unterstütztes Format, falls das gewünschte mit dieser Kamera nicht geht
+    private func supportedPreset(camera: String, presetId: String) -> VideoPreset {
+        let wanted = videoPresets.first { $0.id == presetId } ?? videoPresets[2]
+        let ok: (VideoPreset) -> Bool = { p in
+            if camera == "both" {
+                guard let b = CameraTools.device(.back), let f = CameraTools.device(.front) else { return false }
+                return CameraTools.format(b, p, multiCam: true) != nil && CameraTools.format(f, p, multiCam: true) != nil
+            }
+            guard let d = CameraTools.device(camera == "front" ? .front : .back) else { return false }
+            return CameraTools.format(d, p) != nil
+        }
+        if ok(wanted) { return wanted }
+        return videoPresets.last(where: ok) ?? videoPresets[0]
+    }
+
+    private func beginRecording(camera: String, presetId: String, call: CAPPluginCall?) async {
+        let preset = supportedPreset(camera: camera, presetId: presetId)
+        do {
             guard await CameraTools.requestAccess() else {
-                call.reject("Kein Zugriff auf Kamera, Mikrofon oder Fotos. Bitte in den iPhone-Einstellungen erlauben.")
+                call?.reject("Kein Zugriff auf Kamera, Mikrofon oder Fotos. Bitte in den iPhone-Einstellungen erlauben.")
                 return
             }
             self.queue.async {
                 if self.wantRecording {
-                    call.resolve(["recording": true])
+                    call?.resolve(["recording": true])
                     return
                 }
                 do {
@@ -195,7 +256,8 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                     }
                 } catch {
                     self.dual = nil
-                    call.reject("Kamera konnte nicht eingerichtet werden: \(error.localizedDescription)")
+                    call?.reject("Kamera konnte nicht eingerichtet werden: \(error.localizedDescription)")
+                    if call == nil { DispatchQueue.main.async { CameraTools.vibrate(times: 3) } }
                     return
                 }
                 self.wantRecording = true
@@ -205,7 +267,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                     CameraTools.vibrate(times: 1)
                 }
                 self.notifyListeners("state", data: ["recording": true])
-                call.resolve(["recording": true])
+                call?.resolve(["recording": true])
             }
         }
     }
@@ -517,5 +579,40 @@ final class DualRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         } else if output === frontOut {
             writers["vorne"]?.appendVideo(sampleBuffer)
         }
+    }
+}
+
+// MARK: - Kurzbefehl für die Action-Taste
+
+extension Notification.Name {
+    static let werwolfToggleRecording = Notification.Name("werwolfToggleRecording")
+}
+
+/// „Aufnahme“: startet oder stoppt die Videoaufnahme. In den iPhone-Einstellungen unter
+/// Action-Taste → Kurzbefehl → Werwölfe → Aufnahme auswählbar.
+struct ToggleRecordingIntent: AppIntent {
+    static var title: LocalizedStringResource = "Aufnahme starten/stoppen"
+    static var description = IntentDescription("Startet oder stoppt die Videoaufnahme der Werwolf-Runde.")
+    static var openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RecorderPlugin.pendingToggle = true
+        NotificationCenter.default.post(name: .werwolfToggleRecording, object: nil)
+        return .result()
+    }
+}
+
+struct WerwolfShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: ToggleRecordingIntent(),
+            phrases: [
+                "Aufnahme in \(.applicationName)",
+                "\(.applicationName) Aufnahme",
+            ],
+            shortTitle: "Aufnahme",
+            systemImageName: "record.circle"
+        )
     }
 }

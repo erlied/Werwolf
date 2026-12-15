@@ -4,7 +4,7 @@ import type { Roster } from '../storage';
 import { freeRolesFor, validPreset } from '../setup';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
-import { RecordingSection } from './RecordingSection';
+import { CodeSection } from './CodeSection';
 
 /** Geheimes Menü: Rollen für einzelne Personen voreinstellen (nur nächste Runde) */
 export function PresetSheet({
@@ -72,7 +72,7 @@ export function PresetSheet({
             })}
           </div>
           <p className="hint-text">Wählbar sind nur Rollen, die in „Spieler &amp; Rollen“ aktiv und noch frei sind.</p>
-          <RecordingSection />
+          <CodeSection />
         </>
       )}
 

@@ -125,13 +125,13 @@ describe('Liebespaar', () => {
     expect(s.winner).toBe('dorf');
   });
 
-  it('Hausregel: Verliebte zeigen sich die Karten nicht', () => {
-    let s = game(deck, { loversShowCards: false });
+  it('Verliebte zeigen sich die Karten standardmäßig nicht (Anleitung), per Hausregel schon', () => {
+    let s = game(deck);
     s = next(s, 'night_start');
     s = pick(s, 'cupid', 'Ben', 'Cleo');
     expect(getPrompt(s).read).toMatch(/Karten behaltet ihr für euch/);
     expect(getPrompt(s).read).not.toMatch(/zeigt euch gegenseitig/);
-    let t = game(deck);
+    let t = game(deck, { loversShowCards: true });
     t = next(t, 'night_start');
     t = pick(t, 'cupid', 'Ben', 'Cleo');
     expect(getPrompt(t).read).toMatch(/zeigt euch gegenseitig eure Karten/);
@@ -243,8 +243,19 @@ describe('Jäger', () => {
     expect(s.winner).toBe('dorf');
   });
 
-  it('Jäger als Liebespartner: stirbt aus Kummer und schießt trotzdem', () => {
+  it('Jäger als Liebespartner: schießt laut Anleitung nicht, wenn er aus Kummer stirbt', () => {
     let s = game(['jaeger', 'werwolf', 'amor', 'dorfbewohner', 'dorfbewohner', 'dorfbewohner']);
+    s = next(s, 'night_start');
+    s = pick(s, 'cupid', 'Anna', 'Dana');
+    s = next(s, 'lovers');
+    s = pick(s, 'wolves', 'Dana');
+    s = next(s, 'dawn');
+    expect(alive(s, 'Anna')).toBe(false);
+    expect(s.current.kind).not.toBe('hunter');
+  });
+
+  it('Hausregel: Jäger schießt bei jedem Tod (hier Liebeskummer)', () => {
+    let s = game(['jaeger', 'werwolf', 'amor', 'dorfbewohner', 'dorfbewohner', 'dorfbewohner'], { hunterAlways: true });
     s = next(s, 'night_start');
     s = pick(s, 'cupid', 'Anna', 'Dana');
     s = next(s, 'lovers');
@@ -622,7 +633,7 @@ describe('Mehrfach-Rollen', () => {
   });
 
   it('zwei Jäger schießen beide', () => {
-    let s = game(['jaeger', 'jaeger', 'amor', 'werwolf', 'werwolf', 'dorfbewohner', 'dorfbewohner']);
+    let s = game(['jaeger', 'jaeger', 'amor', 'werwolf', 'werwolf', 'dorfbewohner', 'dorfbewohner'], { hunterAlways: true });
     s = next(s, 'night_start');
     s = pick(s, 'cupid', 'Anna', 'Ben');
     s = next(s, 'lovers');
