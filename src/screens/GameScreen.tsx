@@ -17,7 +17,7 @@ import { useWakeLock } from '../useWakeLock';
 import { Icon } from '../components/Icon';
 
 const PICK_TITLE: Partial<Record<StepKind, string>> = {
-  cupid: 'Wen hat Amor verliebt gemacht?',
+  cupid: 'Wen hat Amor ausgewählt?',
   wildchild: 'Wer ist das Vorbild?',
   seer: 'Wen will die Seherin sehen?',
   fox: 'Auf wen zeigt der Fuchs?',

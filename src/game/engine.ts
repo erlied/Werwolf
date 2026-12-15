@@ -797,7 +797,7 @@ export function submit(state: GameState, input: Input): GameState {
         return !!p && isWerewolf(s, p);
       });
       if (!found) s.foxActive = false;
-      s.log.push(`Fuchs schnüffelt bei ${nameOf(s, ids[0])}, ${ids.slice(1).map((id) => nameOf(s, id)).join(', ')}: ${found ? 'Werwolf dabei' : 'kein Werwolf – verliert die Gabe'}.`);
+      s.log.push(`Fuchs schnüffelt bei ${joinNames(ids.map((id) => nameOf(s, id)))}: ${found ? 'Werwolf dabei' : 'kein Werwolf – verliert die Gabe'}.`);
       s.phaseDone += 1;
       s.current = { kind: 'fox_result', pid: ids[0], result: found };
       return s;
@@ -1170,7 +1170,11 @@ export function getPrompt(s: GameState): Prompt {
         `Werwölfe: ${wolves
           .map((p) => `${p.name}${p.infected ? ' (infiziert)' : p.role === 'wildeskind' ? ' (wildes Kind)' : p.role !== 'werwolf' ? ` (${ROLES[p.role].name})` : ''}`)
           .join(', ')}`,
-        girls.length ? `Das kleine Mädchen (${joinNames(girls.map((g) => g.name))}) darf blinzeln.` : '',
+        girls.length === 1
+          ? `Das kleine Mädchen (${girls[0].name}) darf blinzeln.`
+          : girls.length > 1
+            ? `Die kleinen Mädchen (${joinNames(girls.map((g) => g.name))}) dürfen blinzeln.`
+            : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -1308,7 +1312,7 @@ export function getPrompt(s: GameState): Prompt {
 
     case 'hunter': {
       const h = player(s, step.pid)!;
-      read = `${h.name} war der Jäger und nimmt jemanden mit in den Tod. ${h.name}, zeige auf deinen Schuss.`;
+      read = `${h.name} war der Jäger und nimmt jemanden mit in den Tod. ${h.name}, zeige auf den Spieler, den du mitnimmst.`;
       input = {
         type: 'players',
         min: 1,

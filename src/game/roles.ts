@@ -59,7 +59,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     team: 'dorf',
     expansion: false,
     short:
-      'Du hast keine Fähigkeit. Diskutiere tagsüber mit, finde die Werwölfe und stimme gegen sie.',
+      'Du hast keine Fähigkeit. Diskutiere tagsüber mit, finde die Werwölfe und stimme gegen sie ab.',
     description:
       'Hat keine besondere Fähigkeit. Diskutiert tagsüber mit, verdächtigt und stimmt ab. Das Dorf gewinnt, wenn alle Werwölfe tot sind.',
   },
@@ -253,7 +253,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     team: 'dorf',
     expansion: true,
     short:
-      'Zeig jede Nacht auf einen Spieler, auch dich selbst, den du vor den Werwölfen schützt. Nie zweimal hintereinander denselben.',
+      'Zeig jede Nacht auf einen Spieler, den du vor den Werwölfen schützen willst – du kannst auch auf dich selbst zeigen. Nie zweimal hintereinander denselben.',
     description:
       'Erwacht jede Nacht vor den Werwölfen und beschützt einen Spieler (auch sich selbst). Diesen können die Werwölfe in dieser Nacht nicht töten. Er darf nicht zwei Nächte hintereinander denselben Spieler schützen. Gegen den Gifttrank hilft der Schutz nicht.',
     night: {
@@ -281,7 +281,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
     team: 'dorf',
     expansion: true,
     short:
-      'Du musst nichts tun. Sitzt ein Werwolf direkt neben dir, macht der Erzähler ein Brummgeräusch, damit du weißt, dass ein Werwolf neben dir sitzt.',
+      'Du musst nichts tun. Sitzt ein Werwolf direkt neben dir, macht der Erzähler ein Brummgeräusch, damit du es weißt.',
     description:
       'Jeden Morgen brummt der Bär, wenn mindestens einer der beiden lebenden Sitznachbarn des Bärenführers ein Werwolf ist. Der Erzähler brummt dann laut.',
   },

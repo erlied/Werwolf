@@ -44,7 +44,7 @@ export function validateSetup(roster: Roster): SetupCheck {
     };
   }
   const wolves = deck.filter((r) => ROLES[r].team === 'werwolf' || r === 'weisserwolf').length;
-  if (wolves === 0) return { ...base, ok: false, message: 'Es braucht mindestens einen Werwolf.' };
+  if (wolves === 0) return { ...base, ok: false, message: 'Es muss mindestens einen Werwolf geben.' };
   return { ...base, ok: true, message: `${players.length} Spieler, ${deck.length} Rollen – passt!` };
 }
 

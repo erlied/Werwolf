@@ -52,7 +52,7 @@ export function AdminPanel({
     s.players.some((p) => p.role === 'urwolf') ? `🐺 Urwolf: Infektion ${s.urwolfUsed ? 'benutzt' : 'noch frei'}` : '',
     s.players.some((p) => p.role === 'fuchs') ? `🦊 Fuchs: ${s.foxActive ? 'hat seine Gabe' : 'Gabe verloren'}` : '',
     s.wildChildModel ? `🧒 Vorbild: ${nameOf(s, s.wildChildModel)}${s.wildChildTurned ? ' (tot – Kind ist Werwolf)' : ''}` : '',
-    s.powersLost ? '👵 Die Alte wurde vom Dorf getötet: Dorf-Fähigkeiten weg' : '',
+    s.powersLost ? '👵 Die Alte ist tot: Dorf-Fähigkeiten weg' : '',
     s.tetanus ? `⚔️ ${nameOf(s, s.tetanus.id)} stirbt am rostigen Schwert` : '',
   ].filter(Boolean);
 
