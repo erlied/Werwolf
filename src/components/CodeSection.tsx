@@ -18,14 +18,16 @@ export function CodeSection() {
     setCode('');
   };
 
+  // Kamera gibt es nur in der iPhone-App – auf der Webseite erscheint nichts davon
+  if (!isNativeApp()) return null;
+
   if (unlocked) {
     return (
       <>
         <h3 className="section-title">Kamera</h3>
         <p className="hint-text">
-          {isNativeApp()
-            ? 'Freigeschaltet. Einstellungen: mit 2 Fingern 3× tippen (nur wenn keine Aufnahme läuft). Start/Stopp: Action-Taste.'
-            : 'Freigeschaltet – die Aufnahme gibt es aber nur in der iPhone-App.'}
+          Freigeschaltet. Einstellungen: mit 2 Fingern 3× tippen (nur wenn keine Aufnahme läuft). Start/Stopp:
+          Action-Taste.
         </p>
       </>
     );
