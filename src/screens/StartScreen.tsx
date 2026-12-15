@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CardArt } from '../components/CardArt';
+import { Icon } from '../components/Icon';
+import cardArt from '../assets/card-art.webp';
 import { Dialog } from '../components/Sheet';
 import type { Roster } from '../storage';
 import { validateSetup } from '../setup';
@@ -28,7 +29,7 @@ export function StartScreen({
     <main className="screen screen--petrol start">
       <div className="scroll" style={{ width: '100%' }}>
         <div className="start__art">
-          <CardArt title="Wolf vor dem Vollmond" />
+          <img src={cardArt} alt="Wolf heult vor dem Vollmond im Wald" draggable={false} />
         </div>
         <h1>Werwölfe</h1>
         <p className="start__sub">Erzähler-Hilfe für Düsterwald</p>
@@ -54,9 +55,7 @@ export function StartScreen({
 
         <div className="group">
           <button className="row" onClick={onPlayers}>
-            <span className="row__emoji" aria-hidden>
-              👥
-            </span>
+            <Icon className="row__icon" name="dorf" emoji="👥" size={44} />
             <span className="row__label">Spieler ({active})</span>
             <span className="row__value">{v.cardCount} Rollen</span>
             <span className="chev" aria-hidden>

@@ -14,6 +14,7 @@ import { IconAdmin, IconBack, IconInfo, IconPause, IconPlay } from '../component
 import { RoleInfoSheet } from '../components/RoleInfo';
 import { AdminPanel } from '../components/AdminPanel';
 import { useWakeLock } from '../useWakeLock';
+import { Icon } from '../components/Icon';
 
 const PICK_TITLE: Partial<Record<StepKind, string>> = {
   cupid: 'Wen hat Amor verliebt gemacht?',
@@ -102,9 +103,7 @@ export function GameScreen({
         {stage === 'confirm' && input.type === 'players' && (
           <>
             <div className="hero hero--compact">
-              <div className="hero__emoji" aria-hidden>
-                {prompt.emoji}
-              </div>
+              <Icon className="hero__icon" name={prompt.icon} emoji={prompt.emoji} size={88} />
               <div className="hero__title">{prompt.title}</div>
             </div>
             <div className="confirm-card" role="status">
@@ -177,15 +176,11 @@ function ReadStage({ prompt, onNext, onOption }: { prompt: Prompt; onNext: () =>
   return (
     <>
       <div className={`hero${prompt.big || prompt.read.length > 150 ? ' hero--compact' : ''}`}>
-        <div className="hero__emoji" aria-hidden>
-          {prompt.emoji}
-        </div>
+        <Icon className="hero__icon" name={prompt.icon} emoji={prompt.emoji} size={180} />
         <h1 className="hero__title">{prompt.title}</h1>
         {prompt.big && (
           <div className="big-result" role="status">
-            <div className="big-result__emoji" aria-hidden>
-              {prompt.big.emoji}
-            </div>
+            <Icon className="big-result__icon" name={prompt.big.icon} emoji={prompt.big.emoji} size={72} />
             <div className="big-result__label">{prompt.big.label}</div>
           </div>
         )}
@@ -214,9 +209,7 @@ function ReadStage({ prompt, onNext, onOption }: { prompt: Prompt; onNext: () =>
                 className={`option-btn${o.primary ? '' : ' option-btn--primary'}`}
                 onClick={() => onOption(o.id)}
               >
-                <span className="option-btn__emoji" aria-hidden>
-                  {o.emoji}
-                </span>
+                <Icon className="option-btn__icon" name={o.icon} emoji={o.emoji} size={36} />
                 {o.label}
               </button>
             ))}
@@ -264,7 +257,7 @@ function PickStage({
     <>
       <div className="grid-head">
         <h2>
-          <span aria-hidden>{prompt.emoji} </span>
+          <Icon className="grid-head__icon" name={prompt.icon} emoji={prompt.emoji} size={40} />
           {PICK_TITLE[prompt.kind] ?? prompt.title}
         </h2>
         <p>{need === 2 ? `Tippe ${need} Spieler an (${sel.length}/2).` : 'Tippe den Spieler an, auf den gezeigt wurde.'}</p>

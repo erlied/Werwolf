@@ -15,6 +15,7 @@ import {
 } from '../game/engine';
 import { ROLE_LIST, ROLES, type RoleId } from '../game/roles';
 import { Dialog, Sheet } from './Sheet';
+import { Icon } from './Icon';
 
 type Pending =
   | { kind: 'remove'; p: Player }
@@ -97,7 +98,7 @@ export function AdminPanel({
             className={`overview__item${!p.alive ? ' overview__item--dead' : ''}`}
             title={ROLES[p.role].name}
           >
-            <span aria-hidden>{p.removed ? '🚪' : ROLES[p.role].emoji}</span>
+            {p.removed ? <span aria-hidden>🚪</span> : <Icon name={p.role} emoji={ROLES[p.role].emoji} size={30} />}
             <span>
               {p.name}
               <span className="sr-only">: {ROLES[p.role].name}</span>
@@ -120,9 +121,7 @@ export function AdminPanel({
             className={`admin-player${p.removed ? ' admin-player--removed' : !p.alive ? ' admin-player--dead' : ''}`}
           >
             <div className="admin-player__top">
-              <span style={{ fontSize: 28 }} aria-hidden>
-                {p.alive ? r.emoji : '💀'}
-              </span>
+              <Icon className="avatar" name={p.alive ? p.role : 'grab'} emoji={p.alive ? r.emoji : '💀'} size={44} />
               <div className="admin-player__name">
                 {p.name}{' '}
                 <span className="badges">

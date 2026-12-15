@@ -125,6 +125,18 @@ describe('Liebespaar', () => {
     expect(s.winner).toBe('dorf');
   });
 
+  it('Hausregel: Verliebte zeigen sich die Karten nicht', () => {
+    let s = game(deck, { loversShowCards: false });
+    s = next(s, 'night_start');
+    s = pick(s, 'cupid', 'Ben', 'Cleo');
+    expect(getPrompt(s).read).toMatch(/Karten behaltet ihr für euch/);
+    expect(getPrompt(s).read).not.toMatch(/zeigt euch gegenseitig/);
+    let t = game(deck);
+    t = next(t, 'night_start');
+    t = pick(t, 'cupid', 'Ben', 'Cleo');
+    expect(getPrompt(t).read).toMatch(/zeigt euch gegenseitig eure Karten/);
+  });
+
   it('gemischtes Liebespaar gewinnt, wenn nur die beiden übrig sind', () => {
     let s = game(deck);
     s = next(s, 'night_start');

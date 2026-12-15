@@ -23,6 +23,7 @@ import { validateSetup } from '../setup';
 import { IconBack, IconGrip, IconTrash } from '../components/Icons';
 import { Dialog } from '../components/Sheet';
 import { RoleInfoSheet } from '../components/RoleInfo';
+import { Icon } from '../components/Icon';
 
 function PlayerRow({
   p,
@@ -193,9 +194,7 @@ export function SetupScreen({
             const n = roster.roles[r.id] ?? 0;
             return (
               <div className="row" key={r.id}>
-                <span className="row__emoji" aria-hidden>
-                  {r.emoji}
-                </span>
+                <Icon className="row__icon" name={r.id} emoji={r.emoji} size={44} />
                 <span className="row__label">{r.name}</span>
                 <button className="info-btn" aria-label={`Info zu ${r.name}`} onClick={() => setInfo(r.id)}>
                   <span>i</span>
@@ -207,14 +206,15 @@ export function SetupScreen({
                   <span className="counter__num" aria-live="polite">
                     {n}
                   </span>
-                  <button
-                    className="counter__btn"
-                    aria-label={`${r.name} mehr`}
-                    onClick={() => setCount(r.id, n + 1)}
-                    disabled={!r.multiple}
-                  >
-                    +
-                  </button>
+                  {r.multiple ? (
+                    <button className="counter__btn" aria-label={`${r.name} mehr`} onClick={() => setCount(r.id, n + 1)}>
+                      +
+                    </button>
+                  ) : (
+                    <span className="counter__max" title="Diese Rolle gibt es nur einmal">
+                      max. 1
+                    </span>
+                  )}
                 </div>
               </div>
             );
@@ -228,9 +228,7 @@ export function SetupScreen({
         <div className="group" style={{ marginBottom: 16 }}>
           {otherRoles.map((r) => (
             <div className="row" key={r.id}>
-              <span className="row__emoji" aria-hidden>
-                {r.emoji}
-              </span>
+              <Icon className="row__icon" name={r.id} emoji={r.emoji} size={44} />
               <span className="row__label">
                 {r.name}
                 {r.expansion && <span className="mini-label" style={{ display: 'block', textAlign: 'left' }}>Extra</span>}

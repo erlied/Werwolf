@@ -1,24 +1,35 @@
 import type { Settings } from '../game/engine';
 import { IconBack } from '../components/Icons';
+import { Icon } from '../components/Icon';
 
-const OPTIONS: { key: keyof Settings; emoji: string; label: string; hint: string }[] = [
+const OPTIONS: { key: keyof Settings; icon: string; emoji: string; label: string; hint: string }[] = [
   {
     key: 'revealRoles',
+    icon: 'grab',
     emoji: '🃏',
     label: 'Rolle der Toten aufdecken',
     hint: 'Beim Verkünden eines Todes wird auch die Rolle genannt.',
   },
   {
     key: 'witchSelfHeal',
+    icon: 'heiltrank',
     emoji: '🧙‍♀️',
     label: 'Hexe darf sich selbst retten',
     hint: 'Ist die Hexe das Opfer, darf sie ihren Heiltrank für sich benutzen.',
   },
   {
     key: 'captainElection',
+    icon: 'hauptmann',
     emoji: '🎖️',
     label: 'Hauptmann-Wahl',
     hint: 'Am ersten Tag wählt das Dorf einen Hauptmann mit doppelter Stimme.',
+  },
+  {
+    key: 'loversShowCards',
+    icon: 'liebespaar',
+    emoji: '💞',
+    label: 'Verliebte zeigen sich die Karten',
+    hint: 'Aus: Die Verliebten erkennen sich nur, ihre Karten müssen sie sich nicht zeigen.',
   },
 ];
 
@@ -51,9 +62,7 @@ export function SettingsScreen({
               aria-checked={settings[o.key]}
               onClick={() => onChange({ ...settings, [o.key]: !settings[o.key] })}
             >
-              <span className="row__emoji" aria-hidden>
-                {o.emoji}
-              </span>
+              <Icon className="row__icon" name={o.icon} emoji={o.emoji} size={44} />
               <span className="row__label">
                 {o.label}
                 <span className="hint-text" style={{ display: 'block', margin: '2px 0 0' }}>

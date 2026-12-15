@@ -1,5 +1,6 @@
 import { finalTeam, WINNER_LABEL, type GameState, type Winner } from '../game/engine';
 import { ROLES } from '../game/roles';
+import { Icon } from '../components/Icon';
 
 const WIN_EMOJI: Record<Winner, string> = {
   dorf: '🏡',
@@ -7,6 +8,14 @@ const WIN_EMOJI: Record<Winner, string> = {
   liebespaar: '💞',
   weisserwolf: '🤍',
   niemand: '🪦',
+};
+
+const WIN_ICON: Record<Winner, string> = {
+  dorf: 'dorf',
+  werwolf: 'wolfmond',
+  liebespaar: 'liebespaar',
+  weisserwolf: 'weisserwolf',
+  niemand: 'grab',
 };
 
 function isWinner(s: GameState, id: string): boolean {
@@ -44,9 +53,7 @@ export function EndScreen({
     <main className={`screen ${w === 'werwolf' || w === 'weisserwolf' ? 'screen--night' : 'screen--day'}`}>
       <div className="scroll">
         <div className="end__head">
-          <div className="end__emoji" aria-hidden>
-            {WIN_EMOJI[w]}
-          </div>
+          <Icon className="end__icon" name={WIN_ICON[w]} emoji={WIN_EMOJI[w]} size={150} />
           <h1>{WINNER_LABEL[w]}</h1>
           <p className="hint-text" style={{ textAlign: 'center' }}>
             Nach {state.night} {state.night === 1 ? 'Nacht' : 'Nächten'} · Alle Rollen:
@@ -58,9 +65,7 @@ export function EndScreen({
             const win = isWinner(state, p.id);
             return (
               <div key={p.id} className={`end-row${win ? ' end-row--winner' : ''}`}>
-                <span style={{ fontSize: 30 }} aria-hidden>
-                  {r.emoji}
-                </span>
+                <Icon className="avatar" name={p.role} emoji={r.emoji} size={44} />
                 <div>
                   <div className="end-row__name">
                     {p.name} {state.lovers?.includes(p.id) && <span aria-label="verliebt">❤️</span>}

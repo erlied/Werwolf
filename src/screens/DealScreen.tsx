@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { CardArt } from '../components/CardArt';
+import { Icon } from '../components/Icon';
+import cardArt from '../assets/card-art.webp';
 import { IconBack, IconUp } from '../components/Icons';
 import { ROLES, TEAM_LABEL } from '../game/roles';
 import type { GameState } from '../game/engine';
@@ -96,7 +97,7 @@ export function DealScreen({
 
       <div className="deal__stage" key={p.id}>
         <div className="role-under" aria-hidden={!seen && !lifted}>
-          <div className="role-under__emoji">{role.emoji}</div>
+          <Icon className="role-under__icon" name={role.id} emoji={role.emoji} size={120} />
           <div className="role-under__name">{role.name}</div>
           <div className="role-under__team">Team {TEAM_LABEL[role.team]}</div>
           <div className="role-under__desc">{role.short}</div>
@@ -125,7 +126,7 @@ export function DealScreen({
             transition: dragging ? 'none' : 'transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
           }}
         >
-          <CardArt />
+          <img className="deal-card__art" src={cardArt} alt="" draggable={false} />
           <div className="deal-card__name">{p.name}</div>
           <div className="deal-card__swipe" aria-hidden>
             <IconUp />

@@ -18,6 +18,9 @@ Sieg). Funktioniert nach dem ersten Laden komplett offline. Kein Konto, kein Tra
 * Erzähler-Menü (Schild oben rechts): Spieler entfernen (ohne Rolleneffekte), töten,
   wiederbeleben, Rolle ändern, Schritt zurück, Schritt überspringen, Nacht/Tag wechseln.
 * Spielstand wird bei jeder Änderung gespeichert – nach dem Neuladen „Spiel fortsetzen?“.
+* Hausregeln: Rollen der Toten aufdecken, Hexe darf sich selbst retten, Hauptmann-Wahl,
+  Verliebte zeigen sich die Karten.
+* Bild-Icons liegen in `src/assets/icons/` (Dateiname = Rollen-ID). Fehlt eins, wird das Emoji gezeigt.
 
 ## Entwicklung
 

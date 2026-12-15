@@ -12,12 +12,15 @@ export interface Settings {
   witchSelfHeal: boolean;
   /** Am 1. Tag wird ein Hauptmann gewählt */
   captainElection: boolean;
+  /** Verliebte zeigen sich in der ersten Nacht gegenseitig ihre Karten */
+  loversShowCards: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   revealRoles: true,
   witchSelfHeal: true,
   captainElection: true,
+  loversShowCards: true,
 };
 
 export type DeathCause =
@@ -173,6 +176,7 @@ export interface PromptOption {
   id: string;
   label: string;
   emoji?: string;
+  icon?: string;
   primary?: boolean;
 }
 
@@ -198,7 +202,9 @@ export interface Prompt {
   /** nur für den Erzähler */
   hint?: string;
   /** große Anzeige (z. B. Ergebnis der Seherin) */
-  big?: { emoji: string; label: string };
+  big?: { emoji: string; label: string; icon?: string };
+  /** Schlüssel für ein Bild-Icon (Rollen-ID oder z. B. 'nacht', 'tag', 'hand'); die UI fällt sonst auf emoji zurück */
+  icon?: string;
   input: PromptInput;
   progress: number;
 }
@@ -968,6 +974,55 @@ function stepTitleEmoji(s: GameState, step: Step): { title: string; emoji: strin
   }
 }
 
+function stepIcon(s: GameState, step: Step): string | undefined {
+  switch (step.kind) {
+    case 'night_start':
+      return 'nacht';
+    case 'dawn':
+      return 'tag';
+    case 'thief':
+      return 'dieb';
+    case 'cupid':
+      return 'amor';
+    case 'lovers':
+      return 'liebespaar';
+    case 'wildchild':
+      return 'wildeskind';
+    case 'seer':
+    case 'seer_result':
+      return 'seherin';
+    case 'fox':
+    case 'fox_result':
+      return 'fuchs';
+    case 'guard':
+      return 'heiler';
+    case 'wolves':
+      return 'werwolf';
+    case 'urwolf':
+      return 'urwolf';
+    case 'whitewolf':
+      return 'weisserwolf';
+    case 'witch_heal':
+    case 'witch_poison':
+      return 'hexe';
+    case 'generic':
+      return step.role;
+    case 'bear':
+      return 'baerenfuehrer';
+    case 'captain_election':
+    case 'successor':
+      return 'hauptmann';
+    case 'vote':
+      return 'hand';
+    case 'hunter':
+      return 'jaeger';
+    case 'announce':
+      return step.deaths?.length ? 'grab' : undefined;
+    case 'game_over':
+      return s.winner === 'werwolf' ? 'wolfmond' : s.winner === 'niemand' ? 'grab' : 'pokal';
+  }
+}
+
 const NEXT: PromptInput = { type: 'next', label: 'Weiter' };
 
 export function getPrompt(s: GameState): Prompt {
@@ -997,7 +1052,7 @@ export function getPrompt(s: GameState): Prompt {
       input = {
         type: 'options',
         options: [
-          ...s.extraCards.map((r, i) => ({ id: `card${i}`, label: `Nimmt ${ROLES[r].name}`, emoji: ROLES[r].emoji })),
+          ...s.extraCards.map((r, i) => ({ id: `card${i}`, label: `Nimmt ${ROLES[r].name}`, emoji: ROLES[r].emoji, icon: r })),
           ...(bothWolves ? [] : [{ id: 'keep', label: 'Tauscht nicht (wird Dorfbewohner)', emoji: '🙅' }]),
         ],
       };
@@ -1017,8 +1072,9 @@ export function getPrompt(s: GameState): Prompt {
       break;
 
     case 'lovers':
-      read =
-        'Ich berühre jetzt die beiden Verliebten an der Schulter. Verliebte, öffnet eure Augen, erkennt euch und zeigt euch gegenseitig eure Karten. … Verliebte, schließt eure Augen.';
+      read = s.settings.loversShowCards
+        ? 'Ich berühre jetzt die beiden Verliebten an der Schulter. Verliebte, öffnet eure Augen, erkennt euch und zeigt euch gegenseitig eure Karten. … Verliebte, schließt eure Augen.'
+        : 'Ich berühre jetzt die beiden Verliebten an der Schulter. Verliebte, öffnet eure Augen und erkennt euch – eure Karten behaltet ihr für euch. … Verliebte, schließt eure Augen.';
       hint = `Berühre ${names(s.lovers ?? [])}.`;
       break;
 
@@ -1051,7 +1107,7 @@ export function getPrompt(s: GameState): Prompt {
     }
     case 'seer_result': {
       const t = player(s, step.pid)!;
-      big = { emoji: ROLES[t.role].emoji, label: `${t.name}: ${ROLES[t.role].name}` };
+      big = { emoji: ROLES[t.role].emoji, label: `${t.name}: ${ROLES[t.role].name}`, icon: t.role };
       hint = `Zeige der Seherin die Rolle von ${t.name}.${t.infected ? ' Achtung: infiziert – zählt als Werwolf.' : ''}${t.role === 'wildeskind' && s.wildChildTurned ? ' Das wilde Kind ist inzwischen ein Werwolf.' : ''}`;
       read = '';
       break;
@@ -1157,8 +1213,7 @@ export function getPrompt(s: GameState): Prompt {
       if (s.potions.heal && victim) lines.push('Willst du deinen Heiltrank benutzen?');
       read = lines.join(' ');
       hint = [
-        `Hexe: ${witch.name}`,
-        victim ? `Opfer: ${nameOf(s, victim)} – zeige auf diese Person.` : '',
+        victim ? `Hexe: ${witch.name}. Zeige auf ${nameOf(s, victim)}.` : `Hexe: ${witch.name}`,
         !s.potions.heal ? 'Heiltrank ist schon verbraucht.' : '',
         s.potions.heal && victim === witch.id && !s.settings.witchSelfHeal
           ? 'Die Hexe darf sich laut Hausregel nicht selbst retten.'
@@ -1171,7 +1226,7 @@ export function getPrompt(s: GameState): Prompt {
         ? {
             type: 'options',
             options: [
-              { id: 'heal', label: 'Heiltrank benutzen', emoji: '🧪' },
+              { id: 'heal', label: 'Heiltrank benutzen', emoji: '🧪', icon: 'heiltrank' },
               { id: 'no', label: 'Nicht heilen', emoji: '✋', primary: true },
             ],
           }
@@ -1285,6 +1340,7 @@ export function getPrompt(s: GameState): Prompt {
     phaseLabel: s.phase === 'night' ? `Nacht ${s.night}` : s.phase === 'day' ? `Tag ${s.day}` : 'Spielende',
     title,
     emoji,
+    icon: stepIcon(s, step),
     read,
     hint,
     big,
