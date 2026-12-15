@@ -52,6 +52,7 @@ jobs:
           name: Werwolf-ipa
           path: Werwolf.ipa
       - name: Als Release veröffentlichen (zum Download am iPhone)
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

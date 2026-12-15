@@ -38,6 +38,18 @@ npm run e2e        # komplettes 8-Spieler-Spiel per Playwright (vorher: npx vite
 * `src/screens/`, `src/components/` – Oberfläche (React).
 * `PLAN.md` – Datenmodell, Nachtreihenfolge, Aufbau der Zustandsmaschine.
 
+## iPhone-App mit Videoaufnahme
+
+Zusätzlich zur Web-App gibt es eine iPhone-App (Capacitor-Hülle, Ordner `ios/`). Sie kann die Runde
+mit der Kamera aufnehmen, während man die App bedient (bis 4K/120 fps, je nach Kamera).
+
+* Start/Stopp: mit drei Fingern dreimal tippen (1× Vibration = läuft, 2× = gestoppt und gespeichert).
+* Einstellungen (Kamera, Qualität, Geste an/aus): im Geheimmenü auf der Startkarte.
+* Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei. Verlässt man die App,
+  wird gespeichert und die Aufnahme endet.
+* `.github/workflows/ios.yml` baut bei jedem Push auf `main` eine unsignierte `Werwolf.ipa`
+  und hängt sie an ein GitHub-Release. Signieren z. B. mit KSign auf dem iPhone.
+
 ## Veröffentlichung
 
 Bei jedem Push auf `main` baut `.github/workflows/deploy.yml` die App und stellt sie auf
