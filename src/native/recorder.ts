@@ -23,7 +23,7 @@ interface RecorderPlugin {
   formats(opts: { camera: Camera }): Promise<{ formats: Quality[] }>;
   start(opts: { camera: Camera; quality: Quality }): Promise<{ recording: boolean }>;
   stop(): Promise<{ recording: boolean }>;
-  status(): Promise<{ recording: boolean }>;
+  status(): Promise<{ recording: boolean; zoomInfo?: string; zoomPresses?: number; volumeKeys?: boolean }>;
   setConfig(opts: { camera: Camera; quality: Quality; unlocked: boolean }): Promise<void>;
   addListener(
     event: 'state',
@@ -113,6 +113,17 @@ function setRecording(r: boolean) {
 export function onRecordingChange(cb: (r: boolean) => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
+}
+
+/** Diagnose der letzten Aufnahme (Zoom-Status, empfangene Lautstärketasten) */
+export async function recorderDiagnostics(): Promise<{ zoomInfo: string; zoomPresses: number; volumeKeys: boolean } | null> {
+  if (!isNativeApp()) return null;
+  try {
+    const d = await Recorder.status();
+    return { zoomInfo: d.zoomInfo ?? '–', zoomPresses: d.zoomPresses ?? 0, volumeKeys: !!d.volumeKeys };
+  } catch {
+    return null;
+  }
 }
 
 export function isRecording() {

@@ -6,6 +6,7 @@ import {
   QUALITY_LABEL,
   availableQualities,
   loadRecordingSettings,
+  recorderDiagnostics,
   saveRecordingSettings,
   type Camera,
   type Quality,
@@ -16,6 +17,10 @@ import {
 export function CameraSheet({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<RecordingSettings>(loadRecordingSettings);
   const [qualities, setQualities] = useState<Quality[] | null>(null);
+  const [diag, setDiag] = useState<Awaited<ReturnType<typeof recorderDiagnostics>>>(null);
+  useEffect(() => {
+    recorderDiagnostics().then(setDiag);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -79,9 +84,18 @@ export function CameraSheet({ onClose }: { onClose: () => void }) {
         {s.camera === 'both' && 'Beide: vorne und hinten werden als zwei getrennte Videos gespeichert. '}
         {s.camera === 'front' && 'Vorne wird automatisch der weiteste Bildausschnitt benutzt. '}
         {s.camera === 'back' &&
-          'Hinten während der Aufnahme: Leiser-Taste = 0,5×, Lauter-Taste = 1× (1× bzw. 2× leichtes Tippen). '}
+          'Hinten während der Aufnahme: Leiser-Taste = 0,5×, Lauter-Taste = 1× (1× bzw. 2× leichtes Tippen). Wegen 0,5× gibt es hinten höchstens 4K/60. '}
         Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei.
       </p>
+
+      {diag && (
+        <>
+          <h3 className="section-title">Letzte Aufnahme (Diagnose)</h3>
+          <div className="log" style={{ fontSize: 14 }}>
+            {`Zoom: ${diag.zoomInfo}\nLautstärketasten empfangen: ${diag.zoomPresses}×\nTasten-Abfangen eingerichtet: ${diag.volumeKeys ? 'ja' : 'nein'}`}
+          </div>
+        </>
+      )}
 
       <h3 className="section-title">Start und Stopp</h3>
       <p className="hint-text">
