@@ -1,0 +1,62 @@
+name: iPhone-App (IPA) bauen
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Web-App bauen
+        run: npm run build
+      - name: Capacitor synchronisieren
+        run: npx cap sync ios
+      - name: Xcode-Version
+        run: xcodebuild -version
+      - name: App bauen (ohne Signatur)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build | tail -n 60
+          test -d build/Build/Products/Release-iphoneos/App.app
+      - name: IPA packen
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Werwolf.ipa Payload
+          ls -lh Werwolf.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Werwolf-ipa
+          path: Werwolf.ipa
+      - name: Als Release veröffentlichen (zum Download am iPhone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ipa-${{ github.run_number }}"
+          gh release create "$TAG" Werwolf.ipa \
+            --title "iPhone-App Build ${{ github.run_number }}" \
+            --notes "Unsignierte IPA. Am iPhone herunterladen und mit KSign signieren." \
+            --target "${{ github.sha }}" --latest

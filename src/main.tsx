@@ -6,8 +6,10 @@ import '@fontsource/nunito/latin-900.css';
 import './styles.css';
 import { App } from './App';
 import { registerSW } from 'virtual:pwa-register';
+import { isNativeApp } from './native/recorder';
 
-registerSW({ immediate: true });
+// In der iPhone-App liegen die Dateien schon auf dem Gerät – kein Service Worker nötig
+if (!isNativeApp()) registerSW({ immediate: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

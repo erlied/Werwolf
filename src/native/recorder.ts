@@ -1,0 +1,136 @@
+// Brücke zur nativen Videoaufnahme (nur in der iPhone-App, nicht im Browser).
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
+export type Camera = 'front' | 'back';
+export type Quality = '1080p30' | '1080p60' | '4k30' | '4k60' | '4k120';
+
+export const QUALITY_LABEL: Record<Quality, string> = {
+  '1080p30': '1080p · 30',
+  '1080p60': '1080p · 60',
+  '4k30': '4K · 30',
+  '4k60': '4K · 60',
+  '4k120': '4K · 120',
+};
+
+export interface RecordingSettings {
+  /** 3-Finger-Geste aktiv */
+  gesture: boolean;
+  camera: Camera;
+  quality: Quality;
+}
+
+interface RecorderPlugin {
+  formats(opts: { camera: Camera }): Promise<{ formats: Quality[] }>;
+  start(opts: { camera: Camera; quality: Quality }): Promise<{ recording: boolean }>;
+  stop(): Promise<{ recording: boolean }>;
+  status(): Promise<{ recording: boolean }>;
+  addListener(
+    event: 'state',
+    cb: (d: { recording: boolean; reason?: string }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(event: 'saved', cb: (d: { ok: boolean; error: string }) => void): Promise<PluginListenerHandle>;
+}
+
+const Recorder = registerPlugin<RecorderPlugin>('Recorder');
+
+export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
+
+const KEY = 'werwolf.recording.v1';
+export const DEFAULT_RECORDING: RecordingSettings = { gesture: true, camera: 'back', quality: '4k30' };
+
+export function loadRecordingSettings(): RecordingSettings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULT_RECORDING, ...JSON.parse(raw) };
+  } catch {
+    /* ignorieren */
+  }
+  return { ...DEFAULT_RECORDING };
+}
+
+export function saveRecordingSettings(s: RecordingSettings) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* egal */
+  }
+}
+
+export async function availableQualities(camera: Camera): Promise<Quality[]> {
+  if (!isNativeApp()) return [];
+  try {
+    return (await Recorder.formats({ camera })).formats;
+  } catch {
+    return [];
+  }
+}
+
+let recording = false;
+const listeners = new Set<(r: boolean) => void>();
+function setRecording(r: boolean) {
+  recording = r;
+  listeners.forEach((l) => l(r));
+}
+
+export function onRecordingChange(cb: (r: boolean) => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+export function isRecording() {
+  return recording;
+}
+
+if (isNativeApp()) {
+  Recorder.addListener('state', (d) => setRecording(d.recording));
+  Recorder.status()
+    .then((d) => setRecording(d.recording))
+    .catch(() => {});
+}
+
+/** Startet oder stoppt die Aufnahme mit den gespeicherten Einstellungen */
+export async function toggleRecording(): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    if (recording) {
+      await Recorder.stop();
+      setRecording(false);
+    } else {
+      const s = loadRecordingSettings();
+      const ok = await availableQualities(s.camera);
+      const quality = ok.includes(s.quality) ? s.quality : (ok[ok.length - 1] ?? '1080p30');
+      await Recorder.start({ camera: s.camera, quality });
+      setRecording(true);
+    }
+  } catch (e) {
+    console.error('Aufnahme fehlgeschlagen', e);
+  }
+}
+
+/** Erkennt „drei Finger, dreimal tippen“ irgendwo auf dem Bildschirm */
+export function installThreeFingerGesture(onTrigger: () => void): () => void {
+  let taps: number[] = [];
+  let down = false;
+  const start = (e: TouchEvent) => {
+    if (e.touches.length >= 3 && !down) {
+      down = true;
+      const now = performance.now();
+      taps = [...taps.filter((t) => now - t < 1200), now];
+      if (taps.length >= 3) {
+        taps = [];
+        onTrigger();
+      }
+    }
+  };
+  const end = (e: TouchEvent) => {
+    if (e.touches.length === 0) down = false;
+  };
+  window.addEventListener('touchstart', start, { passive: true });
+  window.addEventListener('touchend', end, { passive: true });
+  window.addEventListener('touchcancel', end, { passive: true });
+  return () => {
+    window.removeEventListener('touchstart', start);
+    window.removeEventListener('touchend', end);
+    window.removeEventListener('touchcancel', end);
+  };
+}

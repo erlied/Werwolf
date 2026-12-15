@@ -1782,3 +1782,16 @@ span.avatar {
   background: rgba(255, 255, 255, 0.55);
   pointer-events: none;
 }
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+.quality-item {
+  min-height: 52px;
+  font-size: var(--t-sub);
+}
+.segmented__item:disabled,
+.quality-item:disabled {
+  opacity: 0.5;
+}

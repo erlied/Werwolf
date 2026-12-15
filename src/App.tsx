@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { installThreeFingerGesture, isNativeApp, loadRecordingSettings, toggleRecording } from './native/recorder';
 import { apply, createStore, newGame, undo as undoStore, type GameState } from './game/engine';
 import {
   clearSession,
@@ -34,6 +35,13 @@ export function App() {
   });
 
   useEffect(() => saveRoster(roster), [roster]);
+  // Aufnahme: drei Finger, dreimal tippen (nur iPhone-App, abschaltbar im Geheimmenü)
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    return installThreeFingerGesture(() => {
+      if (loadRecordingSettings().gesture) void toggleRecording();
+    });
+  }, []);
   useEffect(() => {
     if (session) saveSession(session);
   }, [session]);
