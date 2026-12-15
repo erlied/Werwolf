@@ -152,6 +152,8 @@ export interface GameState {
   wildChildTurned: boolean;
   /** Die Alte hat ihren ersten Angriff schon überlebt */
   alteHit: boolean;
+  /** Alte, die ihren ersten Angriff schon überlebt haben (bei mehreren Alten) */
+  alteHits?: string[];
   /** Dorfdepp wurde schon aufgedeckt */
   idiotRevealed: boolean;
   /** Die Alte wurde vom Dorf getötet: alle Dorf-Fähigkeiten weg */
@@ -227,6 +229,16 @@ export function inGame(s: GameState): Player[] {
 
 export function alivePlayers(s: GameState): Player[] {
   return s.players.filter((p) => p.alive && !p.removed);
+}
+
+/** alle lebenden Spieler mit dieser Rolle, die ihre Fähigkeit noch haben (Mehrfach-Rollen handeln gemeinsam) */
+function powered(s: GameState, role: RoleId): Player[] {
+  return alivePlayers(s).filter((p) => p.role === role && hasPower(s, p));
+}
+
+function groupNames(players: Player[]): string {
+  const names = players.map((p) => p.name);
+  return names.length > 1 ? `${joinNames(names)} (gemeinsam)` : (names[0] ?? '?');
 }
 
 function aliveWithRole(s: GameState, role: RoleId): Player | undefined {
@@ -531,8 +543,9 @@ function resolveDawn(s: GameState): Step {
     hints.push(`${nameOf(s, victim)} wurde von der Hexe gerettet.`);
   } else if (victim) {
     const p = player(s, victim)!;
-    if (p.role === 'alte' && !s.alteHit && hasPower(s, p)) {
+    if (p.role === 'alte' && !(s.alteHits ?? []).includes(p.id) && hasPower(s, p)) {
       s.alteHit = true;
+      s.alteHits = [...(s.alteHits ?? []), p.id];
       hints.push(`${p.name} (Die Alte) hat den Angriff überlebt.`);
     } else {
       follow.push(...kill(s, victim, 'wolves', deaths));
@@ -596,22 +609,14 @@ function isApplicable(s: GameState, step: Step): boolean {
       return !!aliveWithRole(s, 'amor');
     case 'lovers':
       return !!s.lovers;
-    case 'wildchild': {
-      const c = aliveWithRole(s, 'wildeskind');
-      return !!c && !s.wildChildModel;
-    }
-    case 'seer': {
-      const p = aliveWithRole(s, 'seherin');
-      return !!p && hasPower(s, p);
-    }
-    case 'fox': {
-      const p = aliveWithRole(s, 'fuchs');
-      return !!p && s.foxActive && hasPower(s, p);
-    }
-    case 'guard': {
-      const p = aliveWithRole(s, 'heiler');
-      return !!p && hasPower(s, p);
-    }
+    case 'wildchild':
+      return !!aliveWithRole(s, 'wildeskind') && !s.wildChildModel;
+    case 'seer':
+      return powered(s, 'seherin').length > 0;
+    case 'fox':
+      return powered(s, 'fuchs').length > 0 && s.foxActive;
+    case 'guard':
+      return powered(s, 'heiler').length > 0;
     case 'wolves':
       return alive.some((p) => isWerewolf(s, p));
     case 'urwolf': {
@@ -626,17 +631,12 @@ function isApplicable(s: GameState, step: Step): boolean {
       return !!p && alive.some((q) => q.id !== p.id && isWerewolf(s, q));
     }
     case 'witch_heal':
-    case 'witch_poison': {
-      const p = aliveWithRole(s, 'hexe');
-      if (!p || !hasPower(s, p)) return false;
-      return s.potions.heal || s.potions.poison;
-    }
+    case 'witch_poison':
+      return powered(s, 'hexe').length > 0 && (s.potions.heal || s.potions.poison);
     case 'generic':
       return !!step.role && !!aliveWithRole(s, step.role);
-    case 'bear': {
-      const p = aliveWithRole(s, 'baerenfuehrer');
-      return !!p && hasPower(s, p);
-    }
+    case 'bear':
+      return powered(s, 'baerenfuehrer').length > 0;
     case 'captain_election':
       return !s.captain && alive.length > 1;
     case 'hunter':
@@ -673,17 +673,24 @@ function advance(s: GameState) {
 
 function activate(s: GameState, step: Step): Step {
   if (step.kind === 'bear') {
-    const bear = aliveWithRole(s, 'baerenfuehrer')!;
-    const { left, right } = neighbors(s, bear.id);
-    const growl = [left, right].some((p) => p && isWerewolf(s, p));
+    const lines: string[] = [];
+    let growl = false;
+    for (const bear of powered(s, 'baerenfuehrer')) {
+      const { left, right } = neighbors(s, bear.id);
+      const g = [left, right].some((p) => p && isWerewolf(s, p));
+      growl = growl || g;
+      lines.push(
+        `Nachbarn von ${bear.name}: ${[left, right]
+          .filter(Boolean)
+          .map((p) => p!.name)
+          .join(' und ')}${g ? ' → brummt' : ''}`,
+      );
+    }
     return {
       ...step,
       result: growl,
       text: growl ? 'Der Bär brummt: „Grrrrr!“' : 'Der Bär bleibt heute Morgen still.',
-      hint: `Nachbarn des Bärenführers ${bear.name}: ${[left, right]
-        .filter(Boolean)
-        .map((p) => p!.name)
-        .join(' und ')}`,
+      hint: lines.join('\n'),
     };
   }
   return step;
@@ -895,7 +902,7 @@ export function submit(state: GameState, input: Input): GameState {
       if (!target) {
         s.log.push('Das Dorf verurteilt niemanden.');
         s.queue.unshift(announce(s, 'Heute wird niemand hingerichtet.', [], []));
-      } else if (target.role === 'dorfdepp' && !s.idiotRevealed && hasPower(s, target)) {
+      } else if (target.role === 'dorfdepp' && target.canVote && hasPower(s, target)) {
         s.idiotRevealed = true;
         target.canVote = false;
         s.log.push(`${target.name} ist der Dorfdepp und wird verschont.`);
@@ -1017,7 +1024,7 @@ function stepIcon(s: GameState, step: Step): string | undefined {
     case 'hunter':
       return 'jaeger';
     case 'announce':
-      return step.deaths?.length ? 'grab' : undefined;
+      return step.deaths?.length ? 'grab' : 'verkuendung';
     case 'game_over':
       return s.winner === 'werwolf' ? 'wolfmond' : s.winner === 'niemand' ? 'grab' : 'pokal';
   }
@@ -1053,7 +1060,7 @@ export function getPrompt(s: GameState): Prompt {
         type: 'options',
         options: [
           ...s.extraCards.map((r, i) => ({ id: `card${i}`, label: `Nimmt ${ROLES[r].name}`, emoji: ROLES[r].emoji, icon: r })),
-          ...(bothWolves ? [] : [{ id: 'keep', label: 'Tauscht nicht (wird Dorfbewohner)', emoji: '🙅' }]),
+          ...(bothWolves ? [] : [{ id: 'keep', label: 'Tauscht nicht (wird Dorfbewohner)', emoji: '🙅', icon: 'karten-schloss' }]),
         ],
       };
       break;
@@ -1079,28 +1086,28 @@ export function getPrompt(s: GameState): Prompt {
       break;
 
     case 'wildchild': {
-      const c = holder('wildeskind')!;
+      const kids = alive.filter((p) => p.role === 'wildeskind');
       read = wake('wildeskind');
-      hint = `Wildes Kind: ${c.name}`;
+      hint = `Wildes Kind: ${groupNames(kids)}`;
       input = {
         type: 'players',
         min: 1,
         max: 1,
-        candidates: aliveIds.filter((id) => id !== c.id),
+        candidates: aliveIds.filter((id) => !kids.some((k) => k.id === id)),
         confirm: (ids) => `${names(ids)} ist das Vorbild des wilden Kindes.`,
       };
       break;
     }
 
     case 'seer': {
-      const p = holder('seherin')!;
+      const seers = powered(s, 'seherin');
       read = wake('seherin');
-      hint = `Seherin: ${p.name}`;
+      hint = `Seherin: ${groupNames(seers)}`;
       input = {
         type: 'players',
         min: 1,
         max: 1,
-        candidates: aliveIds.filter((id) => id !== p.id),
+        candidates: aliveIds.filter((id) => !seers.some((x) => x.id === id)),
         confirm: (ids) => `Die Seherin sieht sich die Karte von ${names(ids)} an.`,
       };
       break;
@@ -1114,9 +1121,8 @@ export function getPrompt(s: GameState): Prompt {
     }
 
     case 'fox': {
-      const p = holder('fuchs')!;
       read = wake('fuchs');
-      hint = `Fuchs: ${p.name}. Geprüft werden der Spieler und seine beiden lebenden Nachbarn.`;
+      hint = `Fuchs: ${groupNames(powered(s, 'fuchs'))}. Geprüft werden der Spieler und seine beiden lebenden Nachbarn.`;
       input = {
         type: 'players',
         min: 1,
@@ -1131,17 +1137,16 @@ export function getPrompt(s: GameState): Prompt {
     }
     case 'fox_result':
       big = step.result
-        ? { emoji: '👍', label: 'Ja – ein Werwolf ist in der Nähe' }
-        : { emoji: '👎', label: 'Kein Werwolf in der Nähe' };
+        ? { emoji: '👍', label: 'Ja – ein Werwolf ist in der Nähe', icon: 'fuchs-ja' }
+        : { emoji: '👎', label: 'Kein Werwolf in der Nähe', icon: 'fuchs-nein' };
       hint = step.result
         ? 'Nicke dem Fuchs zu.'
         : 'Schüttle den Kopf. Der Fuchs verliert seine Gabe für den Rest des Spiels.';
       break;
 
     case 'guard': {
-      const p = holder('heiler')!;
       read = wake('heiler');
-      hint = `Heiler: ${p.name}.${s.guardLast ? ` Letzte Nacht geschützt: ${nameOf(s, s.guardLast)} (nicht erneut erlaubt).` : ''}`;
+      hint = `Heiler: ${groupNames(powered(s, 'heiler'))}.${s.guardLast ? ` Letzte Nacht geschützt: ${nameOf(s, s.guardLast)} (nicht erneut erlaubt).` : ''}`;
       input = {
         type: 'players',
         min: 1,
@@ -1155,12 +1160,12 @@ export function getPrompt(s: GameState): Prompt {
     case 'wolves': {
       const wolves = alive.filter((p) => isWerewolf(s, p));
       read = wake('werwolf');
-      const girl = holder('maedchen');
+      const girls = powered(s, 'maedchen');
       hint = [
         `Werwölfe: ${wolves
           .map((p) => `${p.name}${p.infected ? ' (infiziert)' : p.role === 'wildeskind' ? ' (wildes Kind)' : p.role !== 'werwolf' ? ` (${ROLES[p.role].name})` : ''}`)
           .join(', ')}`,
-        girl && hasPower(s, girl) ? `Das kleine Mädchen (${girl.name}) darf blinzeln.` : '',
+        girls.length ? `Das kleine Mädchen (${joinNames(girls.map((g) => g.name))}) darf blinzeln.` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -1176,12 +1181,12 @@ export function getPrompt(s: GameState): Prompt {
 
     case 'urwolf': {
       read = wake('urwolf');
-      hint = `Urwolf: ${holder('urwolf')?.name}. Opfer: ${nameOf(s, s.nightData.wolfTarget)}. Wird infiziert, stirbt das Opfer nicht und ist ab sofort Werwolf. Berühre es später heimlich, damit es Bescheid weiß.`;
+      hint = `Urwolf: ${groupNames(alive.filter((p) => p.role === 'urwolf'))}. Opfer: ${nameOf(s, s.nightData.wolfTarget)}. Wird infiziert, stirbt das Opfer nicht und ist ab sofort Werwolf. Berühre es später heimlich, damit es Bescheid weiß.`;
       input = {
         type: 'options',
         options: [
-          { id: 'infect', label: `${nameOf(s, s.nightData.wolfTarget)} infizieren`, emoji: '🧪' },
-          { id: 'no', label: 'Nicht infizieren', emoji: '✋', primary: true },
+          { id: 'infect', label: `${nameOf(s, s.nightData.wolfTarget)} infizieren`, emoji: '🧪', icon: 'infizieren' },
+          { id: 'no', label: 'Nicht infizieren', emoji: '✋', icon: 'hand', primary: true },
         ],
       };
       break;
@@ -1203,31 +1208,32 @@ export function getPrompt(s: GameState): Prompt {
     }
 
     case 'witch_heal': {
-      const witch = holder('hexe')!;
+      const witches = powered(s, 'hexe');
+      const isWitch = (id: string | null) => witches.some((w) => w.id === id);
       const victim = wolfVictim(s);
       const lines = [wake('hexe')];
       if (victim) lines.push('Ich zeige dir das Opfer dieser Nacht.');
       else lines.push('In dieser Nacht gibt es kein Opfer.');
       const canHeal =
-        s.potions.heal && !!victim && (s.settings.witchSelfHeal || victim !== witch.id);
+        s.potions.heal && !!victim && (s.settings.witchSelfHeal || !isWitch(victim));
       if (s.potions.heal && victim) lines.push('Willst du deinen Heiltrank benutzen?');
       read = lines.join(' ');
       hint = [
-        victim ? `Hexe: ${witch.name}. Zeige auf ${nameOf(s, victim)}.` : `Hexe: ${witch.name}`,
+        victim ? `Hexe: ${groupNames(witches)}. Zeige auf ${nameOf(s, victim)}.` : `Hexe: ${groupNames(witches)}`,
         !s.potions.heal ? 'Heiltrank ist schon verbraucht.' : '',
-        s.potions.heal && victim === witch.id && !s.settings.witchSelfHeal
+        s.potions.heal && isWitch(victim) && !s.settings.witchSelfHeal
           ? 'Die Hexe darf sich laut Hausregel nicht selbst retten.'
           : '',
       ]
         .filter(Boolean)
         .join('\n');
-      big = victim ? { emoji: '🎯', label: `Opfer: ${nameOf(s, victim)}` } : undefined;
+      big = victim ? { emoji: '🎯', label: `Opfer: ${nameOf(s, victim)}`, icon: 'ziel' } : undefined;
       input = canHeal
         ? {
             type: 'options',
             options: [
               { id: 'heal', label: 'Heiltrank benutzen', emoji: '🧪', icon: 'heiltrank' },
-              { id: 'no', label: 'Nicht heilen', emoji: '✋', primary: true },
+              { id: 'no', label: 'Nicht heilen', emoji: '✋', icon: 'hand', primary: true },
             ],
           }
         : NEXT;
@@ -1235,11 +1241,10 @@ export function getPrompt(s: GameState): Prompt {
     }
 
     case 'witch_poison': {
-      const witch = holder('hexe')!;
       read = s.potions.poison
         ? 'Willst du deinen Gifttrank benutzen? Dann zeige auf einen Spieler.'
         : '';
-      hint = s.potions.poison ? `Hexe: ${witch.name}` : 'Gifttrank ist schon verbraucht.';
+      hint = s.potions.poison ? `Hexe: ${groupNames(powered(s, 'hexe'))}` : 'Gifttrank ist schon verbraucht.';
       input = s.potions.poison
         ? {
             type: 'players',
@@ -1255,7 +1260,7 @@ export function getPrompt(s: GameState): Prompt {
 
     case 'generic':
       read = wake(step.role!);
-      hint = `${ROLES[step.role!].name}: ${holder(step.role!)?.name}`;
+      hint = `${ROLES[step.role!].name}: ${groupNames(alive.filter((p) => p.role === step.role))}`;
       break;
 
     case 'dawn':

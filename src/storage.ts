@@ -21,6 +21,8 @@ export interface Preset {
 export interface Roster {
   players: RosterPlayer[];
   roles: Partial<Record<RoleId, number>>;
+  /** zuletzt selbst eingestellte Rollen – Grundlage für die automatische Anpassung */
+  roleBase?: Partial<Record<RoleId, number>>;
   settings: Settings;
   preset: Preset;
 }
@@ -58,6 +60,7 @@ export function loadRoster(): Roster {
       return {
         players: Array.isArray(r.players) ? r.players.filter((p) => p && p.id && typeof p.name === 'string') : [],
         roles: r.roles ?? { ...DEFAULT_ROLES },
+        roleBase: r.roleBase,
         settings: { ...DEFAULT_SETTINGS, ...r.settings },
         preset: { active: !!r.preset?.active, roles: r.preset?.roles ?? {} },
       };

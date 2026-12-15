@@ -111,10 +111,10 @@ export function SetupScreen({
   };
 
   const setCount = (id: RoleId, n: number) => {
-    const max = ROLES[id].multiple ? 30 : 1;
+    const max = ROLES[id].single ? 1 : 40;
     const roles = { ...roster.roles, [id]: Math.max(0, Math.min(max, n)) };
     if (!roles[id]) delete roles[id];
-    setRoster({ ...roster, roles });
+    setRoster({ ...roster, roles, roleBase: roles });
   };
 
   const activeRoles = ROLE_LIST.filter((r) => (roster.roles[r.id] ?? 0) > 0);
@@ -122,7 +122,8 @@ export function SetupScreen({
   let seat = 0;
 
   const suggest = () => {
-    setRoster({ ...roster, roles: suggestRoles(v.playerCount) });
+    const roles = suggestRoles(v.playerCount);
+    setRoster({ ...roster, roles, roleBase: roles });
   };
 
   return (
@@ -193,7 +194,7 @@ export function SetupScreen({
           {activeRoles.map((r) => {
             const n = roster.roles[r.id] ?? 0;
             return (
-              <div className="row" key={r.id}>
+              <div className="row row--role" key={r.id}>
                 <Icon className="row__icon" name={r.id} emoji={r.emoji} size={44} />
                 <span className="row__label">{r.name}</span>
                 <button className="info-btn" aria-label={`Info zu ${r.name}`} onClick={() => setInfo(r.id)}>
@@ -206,7 +207,7 @@ export function SetupScreen({
                   <span className="counter__num" aria-live="polite">
                     {n}
                   </span>
-                  {r.multiple ? (
+                  {!r.single ? (
                     <button className="counter__btn" aria-label={`${r.name} mehr`} onClick={() => setCount(r.id, n + 1)}>
                       +
                     </button>
@@ -223,11 +224,15 @@ export function SetupScreen({
         <button className="btn btn--small btn--ghost" style={{ marginTop: 12 }} onClick={suggest} disabled={v.playerCount < 4}>
           Vorschlag für {v.playerCount} Spieler
         </button>
+        <p className="hint-text">
+          Ändert sich die Zahl der Mitspieler, passen sich die Rollen automatisch an: Sonderrollen bleiben, Werwölfe und
+          Dorfbewohner werden angepasst.
+        </p>
 
         <h2 className="section-title">Andere Rollen</h2>
         <div className="group" style={{ marginBottom: 16 }}>
           {otherRoles.map((r) => (
-            <div className="row" key={r.id}>
+            <div className="row row--role" key={r.id}>
               <Icon className="row__icon" name={r.id} emoji={r.emoji} size={44} />
               <span className="row__label">
                 {r.name}

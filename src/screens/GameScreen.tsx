@@ -10,7 +10,7 @@ import {
   type StepKind,
 } from '../game/engine';
 import { ROLES, type RoleId } from '../game/roles';
-import { IconAdmin, IconBack, IconInfo, IconPause, IconPlay } from '../components/Icons';
+import { IconAdmin, IconBack, IconInfo } from '../components/Icons';
 import { RoleInfoSheet } from '../components/RoleInfo';
 import { AdminPanel } from '../components/AdminPanel';
 import { useWakeLock } from '../useWakeLock';
@@ -107,9 +107,7 @@ export function GameScreen({
               <div className="hero__title">{prompt.title}</div>
             </div>
             <div className="confirm-card" role="status">
-              <div className="confirm-card__emoji" aria-hidden>
-                ✅
-              </div>
+              <Icon className="confirm-card__icon" name="haken" emoji="✅" size={64} />
               <p>{input.confirm(sel)}</p>
             </div>
             <div className="action-area">
@@ -134,8 +132,8 @@ export function GameScreen({
         >
           <IconBack />
         </button>
-        <button className="round-btn" aria-label="Pause" onClick={() => setPaused(true)}>
-          <IconPause />
+        <button className="coin-btn" aria-label="Pause" onClick={() => setPaused(true)}>
+          <Icon name="pause" emoji="⏸️" size={84} />
         </button>
         <button className="icon-btn" aria-label="Rollenhilfe" onClick={() => setHelp(true)}>
           <IconInfo />
@@ -144,13 +142,11 @@ export function GameScreen({
 
       {paused && (
         <div className="pause" role="dialog" aria-modal="true" aria-label="Pause">
-          <div style={{ fontSize: 64 }} aria-hidden>
-            ⏸️
-          </div>
+          <Icon name="sanduhr" emoji="⏸️" size={96} />
           <h2>Pause</h2>
           <p style={{ margin: 0, opacity: 0.8 }}>Der Spielstand ist gespeichert.</p>
-          <button className="round-btn" aria-label="Weiterspielen" onClick={() => setPaused(false)}>
-            <IconPlay />
+          <button className="coin-btn" aria-label="Weiterspielen" onClick={() => setPaused(false)}>
+            <Icon name="play" emoji="▶️" size={96} />
           </button>
         </div>
       )}
@@ -295,7 +291,7 @@ function PickStage({
                 setSel([]);
               }}
             >
-              <span aria-hidden>🚫</span> {input.noneLabel}
+              <Icon className="pcell__none-icon" name="verbot" emoji="🚫" size={32} /> {input.noneLabel}
             </button>
           )}
         </div>

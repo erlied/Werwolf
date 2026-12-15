@@ -51,3 +51,30 @@ describe('Tippmuster', () => {
     expect(isSecretPattern([0, 150, 800, 950])).toBe(false);
   });
 });
+
+import { fitRoles, wolfCount } from './game/roles';
+
+describe('Rollen an Spielerzahl anpassen', () => {
+  const base = { werwolf: 2, seherin: 1, hexe: 1, jaeger: 1, amor: 1, dorfbewohner: 2 };
+  const sum = (r: Record<string, number | undefined>) => Object.values(r).reduce((a, b) => a! + (b ?? 0), 0);
+
+  it('23 Spieler → 20 Spieler: Sonderrollen bleiben, Wölfe und Dorf passen sich an', () => {
+    const r23 = fitRoles(base, 23);
+    expect(r23).toMatchObject({ werwolf: 5, seherin: 1, hexe: 1, jaeger: 1, amor: 1, dorfbewohner: 14 });
+    expect(sum(r23)).toBe(23);
+    const r20 = fitRoles(r23, 20);
+    expect(r20).toMatchObject({ werwolf: 4, seherin: 1, hexe: 1, jaeger: 1, amor: 1, dorfbewohner: 12 });
+  });
+
+  it('zu wenige Plätze: Sonderrollen fallen weg (Amor zuerst), Seherin bleibt am längsten', () => {
+    const r = fitRoles(base, 4);
+    expect(sum(r)).toBe(4);
+    expect(r).toEqual({ werwolf: 1, seherin: 1, hexe: 1, jaeger: 1 });
+  });
+
+  it('mit Dieb zwei Karten mehr, Urwolf zählt zu den Wölfen', () => {
+    const r = fitRoles({ dieb: 1, urwolf: 1, werwolf: 1, seherin: 1 }, 10);
+    expect(sum(r)).toBe(12);
+    expect((r.werwolf ?? 0) + (r.urwolf ?? 0)).toBe(wolfCount(10));
+  });
+});

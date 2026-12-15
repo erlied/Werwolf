@@ -98,7 +98,7 @@ export function AdminPanel({
             className={`overview__item${!p.alive ? ' overview__item--dead' : ''}`}
             title={ROLES[p.role].name}
           >
-            {p.removed ? <span aria-hidden>🚪</span> : <Icon name={p.role} emoji={ROLES[p.role].emoji} size={30} />}
+            {p.removed ? <Icon name="tuer" emoji="🚪" size={30} /> : <Icon name={p.role} emoji={ROLES[p.role].emoji} size={30} />}
             <span>
               {p.name}
               <span className="sr-only">: {ROLES[p.role].name}</span>
@@ -155,15 +155,15 @@ export function AdminPanel({
                 </select>
                 {p.alive ? (
                   <button className="btn btn--ghost" onClick={() => setPending({ kind: 'kill', p })} disabled={over}>
-                    💀 Töten
+                    <Icon className="btn-icon" name="grab" emoji="💀" size={26} /> Töten
                   </button>
                 ) : (
                   <button className="btn btn--ghost" onClick={() => update((st) => revivePlayer(st, p.id))}>
-                    ✨ Wiederbeleben
+                    <Icon className="btn-icon" name="wiederbeleben" emoji="✨" size={26} /> Wiederbeleben
                   </button>
                 )}
                 <button className="btn btn--ghost" onClick={() => setPending({ kind: 'remove', p })}>
-                  🚪 Entfernen
+                  <Icon className="btn-icon" name="tuer" emoji="🚪" size={26} /> Entfernen
                 </button>
               </div>
             )}

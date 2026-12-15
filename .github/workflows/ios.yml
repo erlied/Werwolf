@@ -31,6 +31,7 @@ jobs:
         run: xcodebuild -version
       - name: App bauen (ohne Signatur)
         run: |
+          set -o pipefail
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -39,7 +40,10 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            build | tail -n 60
+            build 2>&1 | tee build.log | tail -n 40 || {
+              grep -E "error:" build.log | sort -u | head -30 | sed 's/^/::error::/'
+              exit 1
+            }
           test -d build/Build/Products/Release-iphoneos/App.app
       - name: IPA packen
         run: |

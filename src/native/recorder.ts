@@ -1,7 +1,9 @@
 // Brücke zur nativen Videoaufnahme (nur in der iPhone-App, nicht im Browser).
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export type Camera = 'front' | 'back';
+export type Camera = 'front' | 'back' | 'both';
+
+export const CAMERA_LABEL: Record<Camera, string> = { front: 'Vorne', back: 'Hinten', both: 'Beide' };
 export type Quality = '1080p30' | '1080p60' | '4k30' | '4k60' | '4k120';
 
 export const QUALITY_LABEL: Record<Quality, string> = {
@@ -112,6 +114,8 @@ export function installThreeFingerGesture(onTrigger: () => void): () => void {
   let taps: number[] = [];
   let down = false;
   const start = (e: TouchEvent) => {
+    // iOS-eigene Drei-Finger-Gesten (Bearbeiten-Leiste) unterdrücken
+    if (e.touches.length >= 3 && e.cancelable) e.preventDefault();
     if (e.touches.length >= 3 && !down) {
       down = true;
       const now = performance.now();
@@ -125,7 +129,7 @@ export function installThreeFingerGesture(onTrigger: () => void): () => void {
   const end = (e: TouchEvent) => {
     if (e.touches.length === 0) down = false;
   };
-  window.addEventListener('touchstart', start, { passive: true });
+  window.addEventListener('touchstart', start, { passive: false });
   window.addEventListener('touchend', end, { passive: true });
   window.addEventListener('touchcancel', end, { passive: true });
   return () => {

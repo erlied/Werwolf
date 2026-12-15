@@ -41,7 +41,7 @@ export function StartScreen({
   return (
     <main className="screen screen--petrol start">
       <div className="scroll" style={{ width: '100%' }}>
-        <div className="start__art" onPointerDown={onArtTap}>
+        <div className="start__art" onClick={onArtTap}>
           <img src={cardArt} alt="Wolf heult vor dem Vollmond im Wald" draggable={false} />
           {roster.preset.active && <span className="secret-dot" />}
         </div>
@@ -51,9 +51,7 @@ export function StartScreen({
         {resume && (
           <div className="group resume">
             <div className="row">
-              <span className="row__emoji" aria-hidden>
-                ⏯️
-              </span>
+              <Icon className="row__icon" name="play" emoji="⏯️" size={44} />
               <span className="row__label">Spiel fortsetzen?</span>
             </div>
             <div className="row" style={{ gap: 8 }}>
@@ -77,9 +75,7 @@ export function StartScreen({
             </span>
           </button>
           <button className="row" onClick={onSettings}>
-            <span className="row__emoji" aria-hidden>
-              ⚙️
-            </span>
+            <Icon className="row__icon" name="zahnrad" emoji="⚙️" size={44} />
             <span className="row__label">Erweitert</span>
             <span className="chev" aria-hidden>
               ›

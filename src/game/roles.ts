@@ -46,8 +46,8 @@ export interface RoleDef {
   description: string;
   /** false = Grundspiel, true = Extra-Rolle */
   expansion: boolean;
-  /** darf mehrfach im Spiel sein */
-  multiple?: boolean;
+  /** nur einmal pro Spiel erlaubt (alle anderen Rollen dürfen mehrfach vorkommen und handeln dann gemeinsam) */
+  single?: boolean;
   night?: NightDef;
 }
 
@@ -58,7 +58,6 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🧑‍🌾',
     team: 'dorf',
     expansion: false,
-    multiple: true,
     short: 'Finde die Werwölfe und stimme sie tagsüber aus dem Dorf.',
     description:
       'Hat keine besondere Fähigkeit. Diskutiert tagsüber mit, verdächtigt und stimmt ab. Das Dorf gewinnt, wenn alle Werwölfe tot sind.',
@@ -69,7 +68,6 @@ export const ROLES: Record<RoleId, RoleDef> = {
     emoji: '🐺',
     team: 'werwolf',
     expansion: false,
-    multiple: true,
     short: 'Fresst jede Nacht gemeinsam einen Dorfbewohner. Bleibt unerkannt.',
     description:
       'Erwacht jede Nacht mit den anderen Werwölfen. Gemeinsam zeigen sie auf ein Opfer. Tagsüber tun sie so, als wären sie harmlose Dorfbewohner. Die Werwölfe gewinnen, wenn nur noch Werwölfe leben.',
@@ -124,6 +122,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
   },
   amor: {
     id: 'amor',
+    single: true,
     name: 'Amor',
     emoji: '💘',
     team: 'dorf',
@@ -143,17 +142,18 @@ export const ROLES: Record<RoleId, RoleDef> = {
     name: 'Kleines Mädchen',
     emoji: '👧',
     team: 'dorf',
-    expansion: false,
+    expansion: true,
     short: 'Du darfst nachts heimlich blinzeln, wenn die Werwölfe wach sind.',
     description:
       'Darf während der Werwolf-Phase heimlich die Augen einen Spalt öffnen. Wird sie dabei von einem Werwolf erwischt, kann sie zum nächsten Opfer werden.',
   },
   dieb: {
     id: 'dieb',
+    single: true,
     name: 'Dieb',
     emoji: '🦹',
     team: 'dorf',
-    expansion: false,
+    expansion: true,
     short: 'In der ersten Nacht darfst du deine Karte gegen eine von zwei Zusatzkarten tauschen.',
     description:
       'Im Spiel sind zwei Karten mehr als Spieler. Der Dieb sieht in der ersten Nacht die beiden übrigen Karten und darf eine davon nehmen. Er spielt dann diese Rolle. Sind beide Karten Werwölfe, muss er einen nehmen. Tauscht er nicht, ist er ein einfacher Dorfbewohner.',
@@ -182,6 +182,7 @@ export const ROLES: Record<RoleId, RoleDef> = {
   },
   weisserwolf: {
     id: 'weisserwolf',
+    single: true,
     name: 'Weißer Werwolf',
     emoji: '🤍',
     team: 'solo',
@@ -309,9 +310,22 @@ export const TEAM_LABEL: Record<Team, string> = {
   solo: 'Allein',
 };
 
+/**
+ * Anzahl Werwölfe je Spielerzahl. Orientiert an der üblichen Empfehlung des Grundspiels
+ * (8–11 Spieler: 2, 12–17: 3, 18: 4) und darüber etwa jeder fünfte Spieler.
+ */
+export function wolfCount(players: number): number {
+  if (players <= 7) return 1;
+  if (players <= 11) return 2;
+  if (players <= 17) return 3;
+  return Math.max(4, Math.round(players / 5));
+}
+
+const WOLF_TEAM: RoleId[] = ['werwolf', 'urwolf', 'weisserwolf'];
+
 /** Vorschlag für die Rollenverteilung je Spielerzahl */
 export function suggestRoles(playerCount: number): Partial<Record<RoleId, number>> {
-  const wolves = playerCount <= 7 ? 1 : playerCount <= 11 ? 2 : playerCount <= 16 ? 3 : 4;
+  const wolves = wolfCount(playerCount);
   const r: Partial<Record<RoleId, number>> = { werwolf: wolves, seherin: 1 };
   let used = wolves + 1;
   for (const id of ['hexe', 'jaeger', 'amor', 'maedchen'] as RoleId[]) {
@@ -321,5 +335,35 @@ export function suggestRoles(playerCount: number): Partial<Record<RoleId, number
     }
   }
   if (playerCount > used) r.dorfbewohner = playerCount - used;
+  return r;
+}
+
+/**
+ * Passt die Rollen an eine neue Spielerzahl an: Sonderrollen bleiben, Werwölfe werden auf die
+ * passende Zahl gesetzt, der Rest wird mit Dorfbewohnern aufgefüllt bzw. gekürzt. Reicht das nicht,
+ * fallen Sonderrollen weg (Extra-Rollen zuerst, von hinten nach vorne).
+ */
+export function fitRoles(roles: Partial<Record<RoleId, number>>, playerCount: number): Partial<Record<RoleId, number>> {
+  const r: Partial<Record<RoleId, number>> = { ...roles };
+  const need = playerCount + ((r.dieb ?? 0) > 0 ? 2 : 0);
+  const otherWolves = (r.urwolf ?? 0) + (r.weisserwolf ?? 0);
+  r.werwolf = Math.max(0, wolfCount(playerCount) - otherWolves);
+  if ((r.werwolf ?? 0) + otherWolves === 0) r.werwolf = 1;
+  const total = () => Object.values(r).reduce((a, b) => a + (b ?? 0), 0);
+  r.dorfbewohner = 0;
+  // zu viele Karten: Sonderrollen entfernen (Extras zuerst, dann Grundspiel), Werwölfe zuletzt
+  const special = ROLE_LIST.filter((x) => x.id !== 'dorfbewohner' && !WOLF_TEAM.includes(x.id));
+  const removable = [
+    ...special.filter((x) => x.expansion).reverse(),
+    ...special.filter((x) => !x.expansion).reverse(),
+  ].map((x) => x.id);
+  while (total() > need) {
+    const id = removable.find((x) => (r[x] ?? 0) > 0);
+    if (id) r[id] = (r[id] ?? 0) - 1;
+    else if ((r.werwolf ?? 0) > 1) r.werwolf = (r.werwolf ?? 0) - 1;
+    else break;
+  }
+  r.dorfbewohner = Math.max(0, need - total());
+  for (const k of Object.keys(r) as RoleId[]) if (!r[k]) delete r[k];
   return r;
 }

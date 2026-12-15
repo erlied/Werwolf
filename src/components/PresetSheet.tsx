@@ -38,10 +38,10 @@ export function PresetSheet({
         <>
           <div className="segmented" role="radiogroup" aria-label="Rollenverteilung">
             <button role="radio" aria-checked={!preset.active} className="segmented__item" onClick={() => setMode(false)}>
-              🎲 Zufall
+              <Icon className="seg-icon" name="wuerfel" emoji="🎲" size={26} /> Zufall
             </button>
             <button role="radio" aria-checked={preset.active} className="segmented__item" onClick={() => setMode(true)}>
-              📌 Voreingestellt
+              <Icon className="seg-icon" name="schluessel" emoji="📌" size={26} /> Voreingestellt
             </button>
           </div>
           <p className="hint-text">
@@ -60,9 +60,7 @@ export function PresetSheet({
                   {r ? (
                     <Icon className="row__icon" name={r} emoji={ROLES[r].emoji} size={44} />
                   ) : (
-                    <span className="row__icon" aria-hidden style={{ fontSize: 28 }}>
-                      🎲
-                    </span>
+                    <Icon className="row__icon" name="wuerfel" emoji="🎲" size={44} />
                   )}
                   <span className="row__label">{p.name}</span>
                   <span className="row__value">{r ? ROLES[r].name : 'Zufall'}</span>
@@ -85,9 +83,7 @@ export function PresetSheet({
               className={`role-pick__item${!valid[pickPlayer.id] ? ' role-pick__item--on' : ''}`}
               onClick={() => assign(pickPlayer.id, null)}
             >
-              <span style={{ fontSize: 44, lineHeight: 1 }} aria-hidden>
-                🎲
-              </span>
+              <Icon name="wuerfel" emoji="🎲" size={56} />
               Zufall
             </button>
             {freeRolesFor(roster, pickPlayer.id).map((id) => (

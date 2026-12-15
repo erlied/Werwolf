@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fitRoles } from './game/roles';
 import { installThreeFingerGesture, isNativeApp, loadRecordingSettings, toggleRecording } from './native/recorder';
 import { apply, createStore, newGame, undo as undoStore, type GameState } from './game/engine';
 import {
@@ -35,6 +36,18 @@ export function App() {
   });
 
   useEffect(() => saveRoster(roster), [roster]);
+  // Rollen automatisch an die Zahl der Mitspieler anpassen
+  const activeCount = roster.players.filter((p) => p.active).length;
+  const prevCount = useRef(activeCount);
+  useEffect(() => {
+    if (prevCount.current === activeCount) return;
+    prevCount.current = activeCount;
+    if (activeCount < 4) return;
+    setRoster((r) => {
+      const base = r.roleBase ?? r.roles;
+      return { ...r, roleBase: base, roles: fitRoles(base, activeCount) };
+    });
+  }, [activeCount]);
   // Aufnahme: drei Finger, dreimal tippen (nur iPhone-App, abschaltbar im Geheimmenü)
   useEffect(() => {
     if (!isNativeApp()) return;

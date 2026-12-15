@@ -14,6 +14,11 @@ export function Sheet({
   doneLabel?: string;
 }) {
   const [dy, setDy] = useState(0);
+  // Der Finger, der das Blatt geöffnet hat, darf es nicht gleich wieder schließen
+  const openedAt = useRef(performance.now());
+  const closeFromBackdrop = () => {
+    if (performance.now() - openedAt.current > 500) onClose();
+  };
   const start = useRef<number | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -39,7 +44,7 @@ export function Sheet({
 
   return (
     <>
-      <div className="backdrop" onClick={onClose} />
+      <div className="backdrop" onClick={closeFromBackdrop} />
       <section
         className={`sheet${full ? ' sheet--full' : ''}`}
         role="dialog"

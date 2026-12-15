@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import {
+  CAMERA_LABEL,
   QUALITY_LABEL,
   availableQualities,
   isNativeApp,
@@ -64,8 +66,8 @@ export function RecordingSection() {
       </div>
 
       <h3 className="section-title">Kamera</h3>
-      <div className="segmented" role="radiogroup" aria-label="Kamera">
-        {(['front', 'back'] as Camera[]).map((c) => (
+      <div className="segmented segmented--3" role="radiogroup" aria-label="Kamera">
+        {(['front', 'back', 'both'] as Camera[]).map((c) => (
           <button
             key={c}
             role="radio"
@@ -74,14 +76,18 @@ export function RecordingSection() {
             disabled={rec}
             onClick={() => update({ ...s, camera: c })}
           >
-            {c === 'front' ? 'Vorne' : 'Hinten'}
+            {CAMERA_LABEL[c]}
           </button>
         ))}
       </div>
 
       <h3 className="section-title">Qualität</h3>
       <div className="quality-grid" role="radiogroup" aria-label="Qualität">
-        {qualities.length === 0 && <p className="hint-text">Kamera wird geprüft …</p>}
+        {qualities.length === 0 && (
+          <p className="hint-text" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon name="sanduhr" emoji="⏳" size={28} /> Kamera wird geprüft …
+          </p>
+        )}
         {qualities.map((q) => (
           <button
             key={q}
@@ -100,6 +106,8 @@ export function RecordingSection() {
         {rec ? '⏹ Aufnahme stoppen' : '⏺ Aufnahme jetzt starten'}
       </button>
       <p className="hint-text">
+        {s.camera === 'both' && 'Beide: vorne und hinten werden als zwei getrennte Videos gespeichert. '}
+        {s.camera === 'front' && 'Vorne wird automatisch der weiteste Bildausschnitt benutzt. '}
         Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei. Verlässt du die App, wird gespeichert und die
         Aufnahme endet. Start: 1× Vibration, Stopp: 2× Vibration.
       </p>

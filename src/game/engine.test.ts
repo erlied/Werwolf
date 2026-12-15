@@ -590,6 +590,49 @@ describe('Extras', () => {
   });
 });
 
+describe('Mehrfach-Rollen', () => {
+  it('zwei Seherinnen wachen gemeinsam auf und sehen sich nicht gegenseitig', () => {
+    let s = game(['seherin', 'seherin', 'werwolf', 'dorfbewohner', 'dorfbewohner']);
+    expect(s.queue.filter((q) => q.kind === 'seer')).toHaveLength(1);
+    s = next(s, 'night_start');
+    const p = getPrompt(s);
+    expect(p.hint).toMatch(/Anna und Ben \(gemeinsam\)/);
+    expect(p.input.type === 'players' && p.input.candidates).toEqual(['cleo', 'dana', 'emil']);
+  });
+
+  it('zwei Hexen teilen sich die Tränke, Selbstrettung gilt für beide', () => {
+    let s = game(['hexe', 'hexe', 'werwolf', 'dorfbewohner', 'dorfbewohner'], { witchSelfHeal: false });
+    s = next(s, 'night_start');
+    s = pick(s, 'wolves', 'Ben');
+    expect(getPrompt(s).input.type).toBe('next');
+    expect(getPrompt(s).hint).toMatch(/nicht selbst retten/);
+  });
+
+  it('jede Alte überlebt ihren eigenen ersten Angriff', () => {
+    let s = game(['alte', 'alte', 'werwolf', 'dorfbewohner', 'dorfbewohner', 'dorfbewohner'], { captainElection: false });
+    s = next(s, 'night_start');
+    s = pick(s, 'wolves', 'Anna');
+    expect(alive(s, 'Anna')).toBe(true);
+    s = next(s, 'dawn');
+    s = pick(s, 'vote');
+    s = next(s, 'announce');
+    s = next(s, 'night_start');
+    s = pick(s, 'wolves', 'Ben');
+    expect(alive(s, 'Ben')).toBe(true);
+  });
+
+  it('zwei Jäger schießen beide', () => {
+    let s = game(['jaeger', 'jaeger', 'amor', 'werwolf', 'werwolf', 'dorfbewohner', 'dorfbewohner']);
+    s = next(s, 'night_start');
+    s = pick(s, 'cupid', 'Anna', 'Ben');
+    s = next(s, 'lovers');
+    s = pick(s, 'wolves', 'Anna');
+    s = next(s, 'dawn');
+    expectStep(s, 'hunter');
+    expect(s.queue.some((q) => q.kind === 'hunter' && q.pid === 'ben')).toBe(true);
+  });
+});
+
 describe('Admin & Undo', () => {
   const deck: RoleId[] = ['werwolf', 'werwolf', 'dorfbewohner', 'dorfbewohner', 'dorfbewohner', 'jaeger'];
 

@@ -28,16 +28,16 @@ const fail = (m) => {
   const art = p.locator('.start__art');
   // falsches Muster: gleichmäßig 6× tippen → kein Menü
   for (let i = 0; i < 6; i++) {
-    await art.dispatchEvent('pointerdown');
+    await art.dispatchEvent('click');
     await p.waitForTimeout(250);
   }
   if (await p.getByText('Voreinstellung').isVisible()) fail('Menü öffnet bei falschem Muster');
   await p.waitForTimeout(1600);
   // richtiges Muster: tapp tapp – Pause – tapp tapp – Pause – tapp tapp
   for (let pair = 0; pair < 3; pair++) {
-    await art.dispatchEvent('pointerdown');
+    await art.dispatchEvent('click');
     await p.waitForTimeout(120);
-    await art.dispatchEvent('pointerdown');
+    await art.dispatchEvent('click');
     if (pair < 2) await p.waitForTimeout(700);
   }
   await p.getByText('Voreinstellung').waitFor();

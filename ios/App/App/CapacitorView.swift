@@ -17,18 +17,24 @@ class AppBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(RecorderPlugin())
     }
+
+    /// Schaltet die iOS-Bearbeitungsleiste (Rückgängig/Ausschneiden/Kopieren …) ab,
+    /// die sonst bei Gesten mit drei Fingern erscheint.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
+        .none
+    }
 }
 
-// MARK: - Videoaufnahme
+// MARK: - Videoformate
 
-private struct VideoPreset {
+struct VideoPreset {
     let id: String
     let width: Int32
     let height: Int32
     let fps: Double
 }
 
-private let presets: [VideoPreset] = [
+let videoPresets: [VideoPreset] = [
     VideoPreset(id: "1080p30", width: 1920, height: 1080, fps: 30),
     VideoPreset(id: "1080p60", width: 1920, height: 1080, fps: 60),
     VideoPreset(id: "4k30", width: 3840, height: 2160, fps: 30),
@@ -36,9 +42,80 @@ private let presets: [VideoPreset] = [
     VideoPreset(id: "4k120", width: 3840, height: 2160, fps: 120),
 ]
 
+enum CameraTools {
+    static func device(_ position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+    }
+
+    /// Passendes Format; bei mehreren das mit dem weitesten Bildwinkel (Frontkamera: „herausgezoomt“).
+    static func format(_ device: AVCaptureDevice, _ preset: VideoPreset, multiCam: Bool = false) -> AVCaptureDevice.Format? {
+        let matching = device.formats.filter { f in
+            let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            return dim.width == preset.width && dim.height == preset.height
+                && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= preset.fps }
+                && (!multiCam || f.isMultiCamSupported)
+        }
+        let yuv = matching.filter {
+            let sub = CMFormatDescriptionGetMediaSubType($0.formatDescription)
+            return sub == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || sub == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        }
+        let pool = yuv.isEmpty ? matching : yuv
+        return pool.max { $0.videoFieldOfView < $1.videoFieldOfView }
+    }
+
+    /// Format, Bildrate und (vorne) weitesten Zoom einstellen.
+    static func apply(_ device: AVCaptureDevice, _ format: AVCaptureDevice.Format, fps: Double) throws {
+        try device.lockForConfiguration()
+        device.activeFormat = format
+        let duration = CMTime(value: 1, timescale: CMTimeScale(fps))
+        device.activeVideoMinFrameDuration = duration
+        device.activeVideoMaxFrameDuration = duration
+        if device.position == .front {
+            device.videoZoomFactor = device.minAvailableVideoZoomFactor
+        }
+        device.unlockForConfiguration()
+    }
+
+    static func portrait(_ conn: AVCaptureConnection) {
+        if #available(iOS 17.0, *) {
+            if conn.isVideoRotationAngleSupported(90) { conn.videoRotationAngle = 90 }
+        } else if conn.isVideoOrientationSupported {
+            conn.videoOrientation = .portrait
+        }
+    }
+
+    static func requestAccess() async -> Bool {
+        let video = await AVCaptureDevice.requestAccess(for: .video)
+        let audio = await AVCaptureDevice.requestAccess(for: .audio)
+        let photos = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        return video && audio && (photos == .authorized || photos == .limited)
+    }
+
+    static func tempURL(_ tag: String) -> URL {
+        let name = "werwolf-\(tag)-\(Int(Date().timeIntervalSince1970 * 1000)).mov"
+        return FileManager.default.temporaryDirectory.appendingPathComponent(name)
+    }
+
+    static func vibrate(times: Int) {
+        let gen = UIImpactFeedbackGenerator(style: .heavy)
+        gen.prepare()
+        for i in 0..<times {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.18) { gen.impactOccurred() }
+        }
+    }
+}
+
+struct RecorderError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+// MARK: - Plugin
+
 /// Nimmt mit der Kamera auf, während die App bedient wird.
-/// Speichert alle 10 Minuten eine Datei in Fotos und nimmt nahtlos weiter auf.
-/// Bei einer Unterbrechung (App verlassen, Anruf, Sperre) wird gespeichert und gestoppt.
+/// Alle 10 Minuten wird eine Datei in Fotos gespeichert und nahtlos weiter aufgenommen.
+/// Bei einer Unterbrechung (App verlassen, Anruf) wird gespeichert und gestoppt.
 @objc(RecorderPlugin)
 public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRecordingDelegate {
     public let identifier = "RecorderPlugin"
@@ -50,18 +127,23 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
     ]
 
-    private let session = AVCaptureSession()
-    private let output = AVCaptureMovieFileOutput()
     private let queue = DispatchQueue(label: "werwolf.recorder")
     private let segmentSeconds: Double = 600
+
+    // Einzelkamera
+    private let session = AVCaptureSession()
+    private let output = AVCaptureMovieFileOutput()
+    // Beide Kameras
+    private var dual: DualRecorder?
+
     /// Nutzer will aufnehmen (bleibt beim Wechsel zwischen zwei Teil-Dateien gesetzt)
     private var wantRecording = false
     private var segmentTimer: DispatchSourceTimer?
 
     override public func load() {
         let nc = NotificationCenter.default
-        nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.wasInterruptedNotification, object: session)
-        nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.runtimeErrorNotification, object: session)
+        nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.wasInterruptedNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleInterruption), name: AVCaptureSession.runtimeErrorNotification, object: nil)
         nc.addObserver(self, selector: #selector(handleInterruption), name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
@@ -69,11 +151,17 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
 
     @objc func formats(_ call: CAPPluginCall) {
         let camera = call.getString("camera") ?? "back"
-        guard let device = Self.device(camera) else {
-            call.resolve(["formats": []])
-            return
+        var ids: [String] = []
+        if camera == "both" {
+            if AVCaptureMultiCamSession.isMultiCamSupported,
+               let back = CameraTools.device(.back), let front = CameraTools.device(.front) {
+                ids = videoPresets.filter {
+                    CameraTools.format(back, $0, multiCam: true) != nil && CameraTools.format(front, $0, multiCam: true) != nil
+                }.map { $0.id }
+            }
+        } else if let device = CameraTools.device(camera == "front" ? .front : .back) {
+            ids = videoPresets.filter { CameraTools.format(device, $0) != nil }.map { $0.id }
         }
-        let ids = presets.filter { Self.format(device, $0) != nil }.map { $0.id }
         call.resolve(["formats": ids])
     }
 
@@ -84,8 +172,9 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
     @objc func start(_ call: CAPPluginCall) {
         let camera = call.getString("camera") ?? "back"
         let presetId = call.getString("quality") ?? "4k30"
+        let preset = videoPresets.first { $0.id == presetId } ?? videoPresets[2]
         Task {
-            guard await Self.requestAccess() else {
+            guard await CameraTools.requestAccess() else {
                 call.reject("Kein Zugriff auf Kamera, Mikrofon oder Fotos. Bitte in den iPhone-Einstellungen erlauben.")
                 return
             }
@@ -95,18 +184,25 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
                     return
                 }
                 do {
-                    try self.configure(camera: camera, presetId: presetId)
+                    if camera == "both" {
+                        let d = try DualRecorder(preset: preset) { [weak self] url in self?.save(url) }
+                        self.dual = d
+                        d.start()
+                    } else {
+                        try self.configureSingle(position: camera == "front" ? .front : .back, preset: preset)
+                        if !self.session.isRunning { self.session.startRunning() }
+                        self.output.startRecording(to: CameraTools.tempURL(camera), recordingDelegate: self)
+                    }
                 } catch {
+                    self.dual = nil
                     call.reject("Kamera konnte nicht eingerichtet werden: \(error.localizedDescription)")
                     return
                 }
-                if !self.session.isRunning { self.session.startRunning() }
                 self.wantRecording = true
-                self.startSegment()
                 self.startTimer()
                 DispatchQueue.main.async {
                     UIApplication.shared.isIdleTimerDisabled = true
-                    Self.vibrate(times: 1)
+                    CameraTools.vibrate(times: 1)
                 }
                 self.notifyListeners("state", data: ["recording": true])
                 call.resolve(["recording": true])
@@ -135,23 +231,19 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         wantRecording = false
         segmentTimer?.cancel()
         segmentTimer = nil
-        if output.isRecording {
+        if let d = dual {
+            d.stop()
+            dual = nil
+        } else if output.isRecording {
             output.stopRecording()
         } else if session.isRunning {
             session.stopRunning()
         }
         DispatchQueue.main.async {
             UIApplication.shared.isIdleTimerDisabled = false
-            Self.vibrate(times: 2)
+            CameraTools.vibrate(times: 2)
         }
         notifyListeners("state", data: ["recording": false, "reason": reason])
-    }
-
-    private func startSegment() {
-        let name = "werwolf-\(Int(Date().timeIntervalSince1970)).mov"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        try? FileManager.default.removeItem(at: url)
-        output.startRecording(to: url, recordingDelegate: self)
     }
 
     private func startTimer() {
@@ -159,9 +251,13 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + segmentSeconds, repeating: segmentSeconds)
         timer.setEventHandler { [weak self] in
-            guard let self = self, self.wantRecording, self.output.isRecording else { return }
-            // Teil-Datei beenden; der Delegate startet sofort die nächste
-            self.output.stopRecording()
+            guard let self = self, self.wantRecording else { return }
+            if let d = self.dual {
+                d.rollSegment()
+            } else if self.output.isRecording {
+                // Teil-Datei beenden; der Delegate startet sofort die nächste
+                self.output.stopRecording()
+            }
         }
         timer.resume()
         segmentTimer = timer
@@ -173,18 +269,13 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         from connections: [AVCaptureConnection],
         error: Error?
     ) {
-        var usable = error == nil
-        if let error = error as NSError?,
-           let done = error.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool {
-            usable = done
-        }
-        if usable || FileManager.default.fileExists(atPath: outputFileURL.path) {
+        if FileManager.default.fileExists(atPath: outputFileURL.path) {
             save(outputFileURL)
         }
         queue.async {
-            if self.wantRecording {
-                self.startSegment()
-            } else if self.session.isRunning {
+            if self.wantRecording && self.dual == nil {
+                self.output.startRecording(to: CameraTools.tempURL("cam"), recordingDelegate: self)
+            } else if !self.wantRecording && self.session.isRunning {
                 self.session.stopRunning()
             }
         }
@@ -208,12 +299,11 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         }
     }
 
-    // MARK: Kamera einrichten
+    // MARK: Einzelkamera einrichten
 
-    private func configure(camera: String, presetId: String) throws {
-        guard let device = Self.device(camera) else { throw RecorderError("Keine Kamera gefunden") }
-        let preset = presets.first { $0.id == presetId } ?? presets[2]
-        guard let format = Self.format(device, preset) else {
+    private func configureSingle(position: AVCaptureDevice.Position, preset: VideoPreset) throws {
+        guard let device = CameraTools.device(position) else { throw RecorderError("Keine Kamera gefunden") }
+        guard let format = CameraTools.format(device, preset) else {
             throw RecorderError("\(preset.id) wird von dieser Kamera nicht unterstützt")
         }
 
@@ -236,63 +326,196 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
             session.addOutput(output)
         }
 
-        try device.lockForConfiguration()
-        device.activeFormat = format
-        let duration = CMTime(value: 1, timescale: CMTimeScale(preset.fps))
-        device.activeVideoMinFrameDuration = duration
-        device.activeVideoMaxFrameDuration = duration
-        device.unlockForConfiguration()
+        try CameraTools.apply(device, format, fps: preset.fps)
 
         if let conn = output.connection(with: .video) {
             if output.availableVideoCodecTypes.contains(.hevc) {
                 output.setOutputSettings([AVVideoCodecKey: AVVideoCodecType.hevc], for: conn)
             }
-            if #available(iOS 17.0, *) {
-                if conn.isVideoRotationAngleSupported(90) { conn.videoRotationAngle = 90 }
-            } else if conn.isVideoOrientationSupported {
-                conn.videoOrientation = .portrait
-            }
+            CameraTools.portrait(conn)
             if conn.isVideoStabilizationSupported {
                 conn.preferredVideoStabilizationMode = .standard
             }
         }
     }
+}
 
-    private static func device(_ camera: String) -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: camera == "front" ? .front : .back)
-    }
+// MARK: - Beide Kameras gleichzeitig (zwei getrennte Videos)
 
-    private static func format(_ device: AVCaptureDevice, _ preset: VideoPreset) -> AVCaptureDevice.Format? {
-        let matching = device.formats.filter { f in
-            let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
-            return dim.width == preset.width && dim.height == preset.height
-                && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= preset.fps }
+/// Schreibt eine Teil-Datei für eine Kamera (Video + Ton).
+final class SegmentWriter {
+    let url: URL
+    private let writer: AVAssetWriter
+    private let video: AVAssetWriterInput
+    private let audio: AVAssetWriterInput?
+    private var started = false
+
+    init(url: URL, videoSettings: [String: Any]?, audioSettings: [String: Any]?) throws {
+        self.url = url
+        try? FileManager.default.removeItem(at: url)
+        writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        video.expectsMediaDataInRealTime = true
+        guard writer.canAdd(video) else { throw RecorderError("Video-Spur nicht möglich") }
+        writer.add(video)
+        if let audioSettings = audioSettings {
+            let a = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
+            a.expectsMediaDataInRealTime = true
+            if writer.canAdd(a) {
+                writer.add(a)
+                audio = a
+            } else {
+                audio = nil
+            }
+        } else {
+            audio = nil
         }
-        // Bevorzugt das Video-Bereichs-Format (420v/420f) gegenüber exotischen Formaten
-        return matching.first {
-            let sub = CMFormatDescriptionGetMediaSubType($0.formatDescription)
-            return sub == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || sub == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-        } ?? matching.first
     }
 
-    private static func requestAccess() async -> Bool {
-        let video = await AVCaptureDevice.requestAccess(for: .video)
-        let audio = await AVCaptureDevice.requestAccess(for: .audio)
-        let photos = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        return video && audio && (photos == .authorized || photos == .limited)
+    func appendVideo(_ sample: CMSampleBuffer) {
+        if !started {
+            guard writer.startWriting() else { return }
+            writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sample))
+            started = true
+        }
+        if writer.status == .writing && video.isReadyForMoreMediaData {
+            video.append(sample)
+        }
     }
 
-    private static func vibrate(times: Int) {
-        let gen = UIImpactFeedbackGenerator(style: .heavy)
-        gen.prepare()
-        for i in 0..<times {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.18) { gen.impactOccurred() }
+    func appendAudio(_ sample: CMSampleBuffer) {
+        guard started, writer.status == .writing, let a = audio, a.isReadyForMoreMediaData else { return }
+        a.append(sample)
+    }
+
+    func finish(_ done: @escaping (URL?) -> Void) {
+        guard started, writer.status == .writing else {
+            writer.cancelWriting()
+            done(nil)
+            return
+        }
+        video.markAsFinished()
+        audio?.markAsFinished()
+        writer.finishWriting { [self] in
+            done(writer.status == .completed ? url : nil)
         }
     }
 }
 
-private struct RecorderError: LocalizedError {
-    let message: String
-    init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
+final class DualRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
+    private let session = AVCaptureMultiCamSession()
+    private let backOut = AVCaptureVideoDataOutput()
+    private let frontOut = AVCaptureVideoDataOutput()
+    private let audioOut = AVCaptureAudioDataOutput()
+    private let dataQueue = DispatchQueue(label: "werwolf.dual.data")
+    private var writers: [String: SegmentWriter] = [:]
+    private var recording = false
+    private let onFile: (URL) -> Void
+
+    init(preset: VideoPreset, onFile: @escaping (URL) -> Void) throws {
+        self.onFile = onFile
+        super.init()
+        guard AVCaptureMultiCamSession.isMultiCamSupported else {
+            throw RecorderError("Dieses iPhone kann nicht mit beiden Kameras gleichzeitig filmen")
+        }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        try addCamera(.back, output: backOut, preset: preset)
+        try addCamera(.front, output: frontOut, preset: preset)
+        addMicrophone()
+        if session.hardwareCost > 1.0 {
+            throw RecorderError("\(preset.id) ist mit beiden Kameras zu viel für das iPhone – bitte kleinere Qualität wählen")
+        }
+    }
+
+    private func addCamera(_ position: AVCaptureDevice.Position, output: AVCaptureVideoDataOutput, preset: VideoPreset) throws {
+        guard let device = CameraTools.device(position) else { throw RecorderError("Kamera fehlt") }
+        guard let format = CameraTools.format(device, preset, multiCam: true) else {
+            throw RecorderError("\(preset.id) geht nicht mit beiden Kameras gleichzeitig")
+        }
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else { throw RecorderError("Kamera-Eingang nicht möglich") }
+        session.addInputWithNoConnections(input)
+        guard session.canAddOutput(output) else { throw RecorderError("Video-Ausgabe nicht möglich") }
+        session.addOutputWithNoConnections(output)
+        output.setSampleBufferDelegate(self, queue: dataQueue)
+        guard let port = input.ports(for: .video, sourceDeviceType: device.deviceType, sourceDevicePosition: position).first else {
+            throw RecorderError("Kamera-Anschluss fehlt")
+        }
+        let conn = AVCaptureConnection(inputPorts: [port], output: output)
+        guard session.canAddConnection(conn) else { throw RecorderError("Kamera-Verbindung nicht möglich") }
+        session.addConnection(conn)
+        CameraTools.portrait(conn)
+        if position == .front, conn.isVideoMirroringSupported {
+            conn.automaticallyAdjustsVideoMirroring = false
+            conn.isVideoMirrored = true
+        }
+        try CameraTools.apply(device, format, fps: preset.fps)
+    }
+
+    private func addMicrophone() {
+        guard let mic = AVCaptureDevice.default(for: .audio),
+              let input = try? AVCaptureDeviceInput(device: mic),
+              session.canAddInput(input) else { return }
+        session.addInputWithNoConnections(input)
+        guard session.canAddOutput(audioOut) else { return }
+        session.addOutputWithNoConnections(audioOut)
+        audioOut.setSampleBufferDelegate(self, queue: dataQueue)
+        let port = input.ports(for: .audio, sourceDeviceType: mic.deviceType, sourceDevicePosition: .back).first
+            ?? input.ports.first { $0.mediaType == .audio }
+        guard let port = port else { return }
+        let conn = AVCaptureConnection(inputPorts: [port], output: audioOut)
+        if session.canAddConnection(conn) { session.addConnection(conn) }
+    }
+
+    private func makeWriters() -> [String: SegmentWriter] {
+        let audioSettings = audioOut.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
+        var out: [String: SegmentWriter] = [:]
+        for (key, o) in [("hinten", backOut), ("vorne", frontOut)] {
+            let settings = o.recommendedVideoSettings(forVideoCodecType: .hevc, assetWriterOutputFileType: .mov)
+                ?? o.recommendedVideoSettingsForAssetWriter(writingTo: .mov)
+            if let w = try? SegmentWriter(url: CameraTools.tempURL(key), videoSettings: settings, audioSettings: audioSettings) {
+                out[key] = w
+            }
+        }
+        return out
+    }
+
+    func start() {
+        dataQueue.sync {
+            writers = makeWriters()
+            recording = true
+        }
+        session.startRunning()
+    }
+
+    /// Aktuelle Dateien abschließen und nahtlos neue beginnen.
+    func rollSegment() {
+        dataQueue.async {
+            let old = self.writers
+            self.writers = self.makeWriters()
+            old.values.forEach { $0.finish { url in if let url = url { self.onFile(url) } } }
+        }
+    }
+
+    func stop() {
+        dataQueue.async {
+            self.recording = false
+            let old = self.writers
+            self.writers = [:]
+            old.values.forEach { $0.finish { url in if let url = url { self.onFile(url) } } }
+            DispatchQueue.global(qos: .userInitiated).async { self.session.stopRunning() }
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard recording else { return }
+        if output === audioOut {
+            writers.values.forEach { $0.appendAudio(sampleBuffer) }
+        } else if output === backOut {
+            writers["hinten"]?.appendVideo(sampleBuffer)
+        } else if output === frontOut {
+            writers["vorne"]?.appendVideo(sampleBuffer)
+        }
+    }
 }
