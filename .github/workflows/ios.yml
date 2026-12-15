@@ -49,6 +49,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          if [ -d Payload/App.app/Metadata.appintents ]; then echo "::notice::Kurzbefehl (App Intents) ist in der App"; else echo "::error::Metadata.appintents fehlt"; exit 1; fi
           zip -qry Werwolf.ipa Payload
           ls -lh Werwolf.ipa
       - uses: actions/upload-artifact@v4
