@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
 /** Dauer des Ausblendens in ms (passt zu --dur in motion.css) */
 export const LEAVE_MS = 300;
@@ -13,6 +13,11 @@ export const LEAVE_MS = 300;
 export function Presence({ children }: { children: ReactNode }) {
   const show = children !== null && children !== undefined && children !== false;
   const last = useRef<ReactNode>(null);
+  // Wird während des Ausblendens wieder geöffnet, entsteht ein frisches Element (kein alter Zustand)
+  const wasShown = useRef(show);
+  const gen = useRef(0);
+  if (show && !wasShown.current) gen.current += 1;
+  wasShown.current = show;
   if (show) last.current = children;
   const [gone, setGone] = useState(!show);
 
@@ -30,8 +35,9 @@ export function Presence({ children }: { children: ReactNode }) {
 
   if (!show && (gone || last.current === null)) return null;
   return (
-    <div className="presence" data-leaving={show ? undefined : ''}>
-      {show ? children : last.current}
+    // inert: Beim Ausblenden nicht mehr bedienbar – auch nicht per Tastatur oder VoiceOver
+    <div className="presence" data-leaving={show ? undefined : ''} inert={!show}>
+      <Fragment key={gen.current}>{show ? children : last.current}</Fragment>
     </div>
   );
 }

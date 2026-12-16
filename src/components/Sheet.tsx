@@ -23,10 +23,10 @@ export function Sheet({
   };
   const sheetRef = useRef<HTMLElement>(null);
   const drag = useRef<{
+    id: number;
     y: number;
-    t: number;
-    v: number;
     last: number;
+    samples: { y: number; t: number }[];
     armed: boolean;
   } | null>(null);
   useEffect(() => {
@@ -38,42 +38,46 @@ export function Sheet({
   // Nach unten wischen (am Griff oder Kopf) schließt das Blatt – wie bei iOS:
   // weit genug ziehen oder kurz nach unten schubsen; nach oben gibt es nur Widerstand.
   const CLOSE_AT = 110;
+  const FLICK_MS = 80;
   const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current) return; // zweiter Finger
     if ((e.target as HTMLElement).closest('button')) return;
-    drag.current = {
-      y: e.clientY,
-      t: e.timeStamp,
-      v: 0,
-      last: 0,
-      armed: false,
-    };
+    drag.current = { id: e.pointerId, y: e.clientY, last: 0, samples: [{ y: 0, t: e.timeStamp }], armed: false };
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(true);
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || e.pointerId !== d.id) return;
     const raw = e.clientY - d.y;
-    const next = raw >= 0 ? raw : -Math.sqrt(-raw) * 2.5; // Gummiband nach oben
-    const dt = Math.max(1, e.timeStamp - d.t);
-    d.v = (next - d.last) / dt; // px pro ms
-    d.t = e.timeStamp;
+    // Gummiband nach oben: anfangs wie der Finger, dann immer zäher, höchstens 40 px
+    const next = raw >= 0 ? raw : -40 * (1 - Math.exp(raw / 40));
     d.last = next;
+    d.samples.push({ y: next, t: e.timeStamp });
+    while (d.samples.length > 2 && e.timeStamp - d.samples[0].t > FLICK_MS) d.samples.shift();
     if (next > CLOSE_AT && !d.armed) {
       d.armed = true;
       haptic('light');
     } else if (next < CLOSE_AT) d.armed = false;
     setDy(next);
   };
-  const up = (e: PointerEvent<HTMLDivElement>) => {
+  const end = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || e.pointerId !== d.id) return;
     drag.current = null;
     setDragging(false);
-    const flick = e.timeStamp - d.t < 100 && d.v > 0.6; // schneller Schubs nach unten
-    if (d.last > CLOSE_AT || (d.last > 24 && flick)) onClose();
+    // Tempo über die letzten ~80 ms gemittelt (ein einzelnes Zittern zählt nicht als Schubs)
+    const first = d.samples[0];
+    const lastS = d.samples[d.samples.length - 1];
+    const span = lastS.t - first.t;
+    const recent = e.timeStamp - lastS.t < 100;
+    const v = span >= 30 && recent ? (lastS.y - first.y) / span : 0;
+    const flick = v > 0.6;
+    if (!cancelled && (d.last > CLOSE_AT || (d.last > 24 && flick))) onClose();
     else setDy(0);
   };
+  const up = (e: PointerEvent<HTMLDivElement>) => end(e, false);
+  const cancel = (e: PointerEvent<HTMLDivElement>) => end(e, true);
 
   const height = sheetRef.current?.offsetHeight ?? 600;
   const dim = dy > 0 ? Math.max(0, 1 - dy / height) : 1;
@@ -96,7 +100,7 @@ export function Sheet({
           transition: dragging ? 'none' : 'transform var(--dur-slow) var(--snappy)',
         }}
       >
-        <div className="sheet__drag" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div className="sheet__drag" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
           <div className="sheet__grabber" />
           <div className="sheet__head">
             <h2>{title}</h2>

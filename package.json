@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "e2e": "node e2e/playthrough.cjs http://localhost:4173/ screenshots && node e2e/preset.cjs http://localhost:4173/ screenshots"
+    "e2e": "node e2e/playthrough.cjs http://localhost:4173/ screenshots && node e2e/preset.cjs http://localhost:4173/ screenshots && node e2e/motion.cjs http://localhost:4173/ screenshots"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",

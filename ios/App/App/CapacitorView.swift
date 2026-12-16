@@ -207,14 +207,22 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
     @objc func haptic(_ call: CAPPluginCall) {
         let kind = call.getString("kind") ?? "light"
         call.resolve()
-        DispatchQueue.main.async {
-            guard !self.wantRecording else { return }
-            switch kind {
-            case "selection": self.selectionHaptic.selectionChanged(); self.selectionHaptic.prepare()
-            case "medium": self.mediumHaptic.impactOccurred(); self.mediumHaptic.prepare()
-            case "success": self.notifyHaptic.notificationOccurred(.success)
-            default: self.lightHaptic.impactOccurred(); self.lightHaptic.prepare()
+        // wantRecording gehört zur Aufnahme-Warteschlange: dort lesen, auf dem Hauptthread vibrieren
+        queue.async {
+            let recording = self.wantRecording
+            DispatchQueue.main.async {
+                guard !recording else { return }
+                self.playHaptic(kind)
             }
+        }
+    }
+
+    private func playHaptic(_ kind: String) {
+        switch kind {
+        case "selection": selectionHaptic.selectionChanged(); selectionHaptic.prepare()
+        case "medium": mediumHaptic.impactOccurred(); mediumHaptic.prepare()
+        case "success": notifyHaptic.notificationOccurred(.success)
+        default: lightHaptic.impactOccurred(); lightHaptic.prepare()
         }
     }
 
