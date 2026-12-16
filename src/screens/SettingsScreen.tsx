@@ -1,6 +1,7 @@
 import type { Settings } from '../game/engine';
 import { IconBack } from '../components/Icons';
 import { Icon } from '../components/Icon';
+import { haptic } from '../native/recorder';
 
 const OPTIONS: { key: keyof Settings; icon: string; emoji: string; label: string; hint: string }[] = [
   {
@@ -67,7 +68,10 @@ export function SettingsScreen({
               className="row"
               role="switch"
               aria-checked={settings[o.key]}
-              onClick={() => onChange({ ...settings, [o.key]: !settings[o.key] })}
+              onClick={() => {
+                haptic('selection');
+                onChange({ ...settings, [o.key]: !settings[o.key] });
+              }}
             >
               <Icon className="row__icon" name={o.icon} emoji={o.emoji} size={44} />
               <span className="row__label">

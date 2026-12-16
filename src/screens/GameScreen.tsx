@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   alivePlayers,
   getPrompt,
@@ -16,6 +16,7 @@ import { AdminPanel } from '../components/AdminPanel';
 import { useWakeLock } from '../useWakeLock';
 import { Icon } from '../components/Icon';
 import { Presence } from '../components/Presence';
+import { haptic } from '../native/recorder';
 
 const PICK_TITLE: Partial<Record<StepKind, string>> = {
   cupid: 'Wen hat Amor ausgewählt?',
@@ -33,6 +34,23 @@ const PICK_TITLE: Partial<Record<StepKind, string>> = {
 };
 
 type Stage = 'read' | 'pick' | 'confirm';
+
+const STAGE_ORDER: Record<Stage, number> = { read: 0, pick: 1, confirm: 2 };
+
+/* Merkt sich, ob der letzte Schrittwechsel vorwärts oder zurück ging (nur für die Einblend-Richtung).
+   „step“ zählt Spielzustände, damit jeder Spielschritt neu einblendet. */
+function useStepNav(state: GameState, past: number, stage: Stage) {
+  const nav = useRef({ state, past, stage, step: 0, back: false, fromState: false });
+  const p = nav.current;
+  if (p.state !== state) {
+    nav.current = { state, past, stage, step: p.step + 1, back: past < p.past, fromState: true };
+  } else if (p.stage !== stage) {
+    // Nach einem Spielschritt springt die Stufe per Effekt auf „read“ zurück – das gehört noch zum selben Wechsel.
+    const back = p.fromState && stage === 'read' ? p.back : STAGE_ORDER[stage] < STAGE_ORDER[p.stage];
+    nav.current = { ...p, stage, back, fromState: false };
+  }
+  return nav.current;
+}
 
 export function GameScreen({
   store,
@@ -53,6 +71,7 @@ export function GameScreen({
   const [help, setHelp] = useState(false);
   const [admin, setAdmin] = useState(false);
   useWakeLock(!paused);
+  const nav = useStepNav(state, store.past.length, stage);
 
   useEffect(() => {
     setStage('read');
@@ -76,11 +95,16 @@ export function GameScreen({
   }, [state.players, state.extraCards]);
 
   return (
-    <main className={`screen ${isDay ? 'screen--day' : 'screen--night'}`}>
+    <main className={`screen screen--game ${isDay ? 'screen--day' : 'screen--night'}`}>
+      {/* Himmel: Nacht liegt unten, der Tag blendet darüber ein (Sonnenauf- und -untergang) */}
+      <div className="game-sky screen--night" aria-hidden />
+      <div className="game-sky game-sky--day screen--day" aria-hidden />
       <header className="topbar">
         <span className="topbar__spacer" />
         <div className="game__phase">
-          {isDay ? '☀️' : '🌙'} {prompt.phaseLabel}
+          <span className="game__phase-text rm-fade" key={`${isDay ? 'd' : 'n'}-${prompt.phaseLabel}`}>
+            {isDay ? '☀️' : '🌙'} {prompt.phaseLabel}
+          </span>
         </div>
         <button className="icon-btn" aria-label="Erzähler-Menü öffnen" onClick={() => setAdmin(true)}>
           <IconAdmin />
@@ -90,7 +114,7 @@ export function GameScreen({
         <div style={{ width: `${Math.max(4, prompt.progress * 100)}%` }} />
       </div>
 
-      <div className="game__body step-anim" key={`${store.past.length}-${stage}`}>
+      <div className={`game__body step-anim${nav.back ? ' step-anim--back' : ''}`} key={`${nav.step}-${stage}`}>
         {stage === 'read' && <ReadStage prompt={prompt} onNext={() => (input.type === 'players' ? setStage('pick') : send({ type: 'next' }))} onOption={(id) => send({ type: 'option', id })} />}
         {stage === 'pick' && input.type === 'players' && (
           <PickStage
@@ -112,7 +136,13 @@ export function GameScreen({
               <p>{input.confirm(sel)}</p>
             </div>
             <div className="action-area">
-              <button className="btn btn--yellow btn--block" onClick={() => send({ type: 'players', ids: sel })}>
+              <button
+                className="btn btn--yellow btn--block"
+                onClick={() => {
+                  haptic('medium');
+                  send({ type: 'players', ids: sel });
+                }}
+              >
                 Bestätigen
               </button>
               <button className="btn btn--ghost btn--block btn--small" onClick={() => setStage('pick')}>
@@ -251,6 +281,8 @@ function PickStage({
     if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
     else if (input.max === 1) setSel([id]);
     else if (sel.length < input.max) setSel([...sel, id]);
+    else return;
+    haptic('selection');
   };
 
   const valid = (noneChosen && !!input.noneLabel) || (sel.length >= input.min && sel.length <= input.max);
@@ -294,6 +326,7 @@ function PickStage({
               className={`pcell pcell--none${noneChosen ? ' pcell--selected' : ''}`}
               aria-pressed={noneChosen}
               onClick={() => {
+                haptic('selection');
                 setNoneChosen(!noneChosen);
                 setSel([]);
               }}

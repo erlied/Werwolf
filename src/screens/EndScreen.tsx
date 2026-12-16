@@ -1,6 +1,12 @@
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { finalTeam, WINNER_LABEL, type GameState, type Winner } from '../game/engine';
 import { ROLES } from '../game/roles';
 import { Icon } from '../components/Icon';
+import { haptic } from '../native/recorder';
+
+/** Zeilen blenden gestaffelt ein – zusammen höchstens 0,3 s Versatz, egal wie viele Spieler */
+const ROW_STAGGER_MS = 40;
+const ROW_STAGGER_MAX_MS = 300;
 
 const WIN_EMOJI: Record<Winner, string> = {
   dorf: '🏡',
@@ -49,6 +55,14 @@ export function EndScreen({
 }) {
   const w = state.winner ?? 'niemand';
   const sorted = [...state.players].sort((a, b) => Number(isWinner(state, b.id)) - Number(isWinner(state, a.id)));
+  const step = Math.min(ROW_STAGGER_MS, ROW_STAGGER_MAX_MS / Math.max(1, sorted.length - 1));
+  // Spielende einmal spürbar machen (Ref schützt vor doppeltem Effekt im StrictMode)
+  const buzzed = useRef(false);
+  useEffect(() => {
+    if (buzzed.current) return;
+    buzzed.current = true;
+    haptic('success');
+  }, []);
   return (
     <main className={`screen ${w === 'werwolf' || w === 'weisserwolf' ? 'screen--night' : 'screen--day'}`}>
       <div className="scroll">
@@ -60,11 +74,15 @@ export function EndScreen({
           </p>
         </div>
         <div className="group" style={{ background: 'rgba(0,0,0,0.2)' }}>
-          {sorted.map((p) => {
+          {sorted.map((p, i) => {
             const r = ROLES[p.role];
             const win = isWinner(state, p.id);
             return (
-              <div key={p.id} className={`end-row${win ? ' end-row--winner' : ''}`}>
+              <div
+                key={p.id}
+                className={`end-row${win ? ' end-row--winner' : ''}`}
+                style={{ '--row-delay': `${Math.round(i * step)}ms` } as CSSProperties}
+              >
                 <Icon className="avatar" name={p.role} emoji={r.emoji} size={44} />
                 <div>
                   <div className="end-row__name">

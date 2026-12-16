@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -24,27 +24,70 @@ import { IconBack, IconGrip, IconTrash } from '../components/Icons';
 import { Dialog } from '../components/Sheet';
 import { RoleInfoSheet } from '../components/RoleInfo';
 import { Icon } from '../components/Icon';
-import { Presence } from '../components/Presence';
+import { Presence, LEAVE_MS } from '../components/Presence';
+import { haptic } from '../native/recorder';
+
+/**
+ * Zahl, die beim Wechsel rollt: größer → alte Zahl gleitet nach oben hinaus, neue
+ * kommt von unten; kleiner → umgekehrt. Beim ersten Anzeigen bewegt sich nichts.
+ */
+export function RollNumber({ value }: { value: number }) {
+  const [s, setS] = useState({ shown: value, prev: null as number | null, dir: 'up' as 'up' | 'down', n: 0 });
+  if (value !== s.shown) setS({ shown: value, prev: s.shown, dir: value > s.shown ? 'up' : 'down', n: s.n + 1 });
+
+  // Alte Zahl nach dem Hinausrollen entfernen
+  useEffect(() => {
+    if (s.prev === null) return;
+    const n = s.n;
+    const t = window.setTimeout(() => setS((c) => (c.n === n ? { ...c, prev: null } : c)), 280);
+    return () => window.clearTimeout(t);
+  }, [s.n, s.prev]);
+
+  return (
+    <span className="roll">
+      {s.prev !== null && (
+        <span key={`o${s.n}`} className={`roll__out roll--${s.dir}`} aria-hidden>
+          {s.prev}
+        </span>
+      )}
+      <span key={`i${s.n}`} className={s.n ? `roll__in roll--${s.dir}` : undefined}>
+        {s.shown}
+      </span>
+    </span>
+  );
+}
 
 function PlayerRow({
   p,
   index,
+  isNew,
   onToggle,
   onDelete,
 }: {
   p: RosterPlayer;
   index: number;
+  isNew: boolean;
   onToggle: () => void;
   onDelete: () => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: p.id,
+    // Nachbarn weichen mit leichter Feder aus, die losgelassene Zeile setzt sich federnd
+    transition: { duration: 300, easing: 'var(--snappy)' },
   });
   return (
     <div
       ref={setNodeRef}
-      className={`player-row${isDragging ? ' player-row--dragging' : ''}${p.active ? '' : ' player-row--inactive'}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`player-row${isDragging ? ' player-row--dragging' : ''}${p.active ? '' : ' player-row--inactive'}${
+        isNew ? ' player-row--new' : ''
+      }`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        // Anheben/Absetzen (scale, Schatten) läuft über eigene Übergänge in motion-setup.css
+        transition: [transition, 'scale var(--dur) var(--spring)', 'box-shadow var(--dur) var(--ease)']
+          .filter(Boolean)
+          .join(', '),
+      }}
     >
       <button
         ref={setActivatorNodeRef}
@@ -62,7 +105,10 @@ function PlayerRow({
         role="switch"
         aria-checked={p.active}
         aria-label={`${p.name} ${p.active ? 'spielt mit' : 'setzt aus'}`}
-        onClick={onToggle}
+        onClick={() => {
+          haptic('selection');
+          onToggle();
+        }}
       >
         <span className="switch" aria-checked={p.active} />
         <span className="mini-label">{p.active ? 'spielt mit' : 'setzt aus'}</span>
@@ -95,6 +141,39 @@ export function SetupScreen({
   );
   const v = validateSetup(roster);
 
+  // Zeilen, die schon beim Öffnen da waren, erscheinen ohne Animation
+  const [initialIds] = useState(() => new Set(roster.players.map((p) => p.id)));
+  // Gelöschte Zeile klappt noch kurz zusammen, bevor sie verschwindet
+  const [leaving, setLeaving] = useState<{ p: RosterPlayer; index: number } | null>(null);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = window.setTimeout(() => setLeaving(null), LEAVE_MS);
+    return () => window.clearTimeout(t);
+  }, [leaving]);
+
+  // Rollenzahlen, die sich ohne Tippen auf genau diesen Zähler ändern (automatische
+  // Anpassung, Vorschlag, Dieb), kurz aufleuchten lassen
+  const tapped = useRef<RoleId | null>(null);
+  const prevRoles = useRef(roster.roles);
+  const [flash, setFlash] = useState<{ ids: RoleId[]; n: number }>({ ids: [], n: 0 });
+  useEffect(() => {
+    const before = prevRoles.current;
+    prevRoles.current = roster.roles;
+    const own = tapped.current;
+    tapped.current = null;
+    if (before === roster.roles) return;
+    const ids = ROLE_LIST.map((r) => r.id).filter(
+      (id) => id !== own && (before[id] ?? 0) !== (roster.roles[id] ?? 0) && (roster.roles[id] ?? 0) > 0,
+    );
+    if (ids.length) setFlash((f) => ({ ids, n: f.n + 1 }));
+  }, [roster.roles]);
+  useEffect(() => {
+    if (!flash.ids.length) return;
+    const n = flash.n;
+    const t = window.setTimeout(() => setFlash((f) => (f.n === n ? { ...f, ids: [] } : f)), 700);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+
   const addName = (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
@@ -102,6 +181,8 @@ export function SetupScreen({
     setRoster({ ...roster, players: [...roster.players, { id: newId(), name: n, active: true }] });
     setName('');
   };
+
+  const onDragStart = () => haptic('light');
 
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
@@ -112,6 +193,7 @@ export function SetupScreen({
   };
 
   const setCount = (id: RoleId, n: number) => {
+    tapped.current = id;
     const max = ROLES[id].single ? 1 : 40;
     const before = roster.roles[id] ?? 0;
     const roles = { ...roster.roles, [id]: Math.max(0, Math.min(max, n)) };
@@ -165,22 +247,37 @@ export function SetupScreen({
               Hinzufügen
             </button>
           </form>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            modifiers={[restrictToVerticalAxis]}
+          >
             <SortableContext items={roster.players.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-              {roster.players.map((p) => (
-                <PlayerRow
-                  key={p.id}
-                  p={p}
-                  index={p.active ? ++seat : 0}
-                  onToggle={() =>
-                    setRoster({
-                      ...roster,
-                      players: roster.players.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)),
-                    })
-                  }
-                  onDelete={() => setDeleteId(p.id)}
-                />
-              ))}
+              {withLeaving(roster.players, leaving).map((p) =>
+                'leaving' in p ? (
+                  <div key={`leaving-${p.id}`} className="player-row player-row--leaving" aria-hidden>
+                    <span className="drag-handle" />
+                    <span className="player-row__num" />
+                    <span className="player-row__name">{p.name}</span>
+                  </div>
+                ) : (
+                  <PlayerRow
+                    key={p.id}
+                    p={p}
+                    index={p.active ? ++seat : 0}
+                    isNew={!initialIds.has(p.id)}
+                    onToggle={() =>
+                      setRoster({
+                        ...roster,
+                        players: roster.players.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)),
+                      })
+                    }
+                    onDelete={() => setDeleteId(p.id)}
+                  />
+                ),
+              )}
             </SortableContext>
           </DndContext>
         </div>
@@ -210,7 +307,8 @@ export function SetupScreen({
                     −
                   </button>
                   <span className="counter__num" aria-live="polite">
-                    {n}
+                    {flash.ids.includes(r.id) && <span key={flash.n} className="counter__flash" aria-hidden />}
+                    <RollNumber value={n} />
                   </span>
                   {!r.single ? (
                     <button className="counter__btn" aria-label={`${r.name} mehr`} onClick={() => setCount(r.id, n + 1)}>
@@ -290,6 +388,8 @@ export function SetupScreen({
             confirmLabel="Löschen"
             danger
             onConfirm={() => {
+              const at = roster.players.findIndex((p) => p.id === deleteId);
+              if (at >= 0) setLeaving({ p: roster.players[at], index: at });
               setRoster({ ...roster, players: roster.players.filter((p) => p.id !== deleteId) });
               setDeleteId(null);
             }}
@@ -299,4 +399,15 @@ export function SetupScreen({
       </Presence>
     </main>
   );
+}
+
+/** Spielerliste plus der gerade gelöschten Zeile an ihrer alten Stelle */
+function withLeaving(
+  players: RosterPlayer[],
+  leaving: { p: RosterPlayer; index: number } | null,
+): (RosterPlayer | (RosterPlayer & { leaving: true }))[] {
+  if (!leaving || players.some((p) => p.id === leaving.p.id)) return players;
+  const list: (RosterPlayer | (RosterPlayer & { leaving: true }))[] = [...players];
+  list.splice(Math.min(leaving.index, list.length), 0, { ...leaving.p, leaving: true });
+  return list;
 }
