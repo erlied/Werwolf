@@ -15,6 +15,7 @@ import { RoleInfoSheet } from '../components/RoleInfo';
 import { AdminPanel } from '../components/AdminPanel';
 import { useWakeLock } from '../useWakeLock';
 import { Icon } from '../components/Icon';
+import { Presence } from '../components/Presence';
 
 const PICK_TITLE: Partial<Record<StepKind, string>> = {
   cupid: 'Wen hat Amor ausgewählt?',
@@ -140,26 +141,32 @@ export function GameScreen({
         </button>
       </nav>
 
-      {paused && (
-        <div className="pause" role="dialog" aria-modal="true" aria-label="Pause">
-          <Icon name="sanduhr" emoji="⏸️" size={96} />
-          <h2>Pause</h2>
-          <p style={{ margin: 0, opacity: 0.8 }}>Der Spielstand ist gespeichert.</p>
-          <button className="coin-btn" aria-label="Weiterspielen" onClick={() => setPaused(false)}>
-            <Icon name="play" emoji="▶️" size={96} />
-          </button>
-        </div>
-      )}
-      {help && <RoleInfoSheet roles={rolesInGame} onClose={() => setHelp(false)} captain={state.settings.captainElection} />}
-      {admin && (
-        <AdminPanel
-          store={store}
-          update={update}
-          undo={undo}
-          onClose={() => setAdmin(false)}
-          onAbortRound={onAbortRound}
-        />
-      )}
+      <Presence>
+        {paused && (
+          <div className="pause" role="dialog" aria-modal="true" aria-label="Pause">
+            <Icon name="sanduhr" emoji="⏸️" size={96} />
+            <h2>Pause</h2>
+            <p style={{ margin: 0, opacity: 0.8 }}>Der Spielstand ist gespeichert.</p>
+            <button className="coin-btn" aria-label="Weiterspielen" onClick={() => setPaused(false)}>
+              <Icon name="play" emoji="▶️" size={96} />
+            </button>
+          </div>
+        )}
+      </Presence>
+      <Presence>
+        {help && <RoleInfoSheet roles={rolesInGame} onClose={() => setHelp(false)} captain={state.settings.captainElection} />}
+      </Presence>
+      <Presence>
+        {admin && (
+          <AdminPanel
+            store={store}
+            update={update}
+            undo={undo}
+            onClose={() => setAdmin(false)}
+            onAbortRound={onAbortRound}
+          />
+        )}
+      </Presence>
     </main>
   );
 }

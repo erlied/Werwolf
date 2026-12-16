@@ -24,6 +24,7 @@ import { IconBack, IconGrip, IconTrash } from '../components/Icons';
 import { Dialog } from '../components/Sheet';
 import { RoleInfoSheet } from '../components/RoleInfo';
 import { Icon } from '../components/Icon';
+import { Presence } from '../components/Presence';
 
 function PlayerRow({
   p,
@@ -263,33 +264,39 @@ export function SetupScreen({
         </button>
       </div>
 
-      {info && <RoleInfoSheet roles={[info]} title={ROLES[info].name} onClose={() => setInfo(null)} />}
-      {confirmClear && (
-        <Dialog
-          title="Alle Namen löschen?"
-          text="Die gespeicherte Spielerliste wird komplett geleert. Das kann nicht rückgängig gemacht werden."
-          confirmLabel="Alle löschen"
-          danger
-          onConfirm={() => {
-            setRoster({ ...roster, players: [] });
-            setConfirmClear(false);
-          }}
-          onCancel={() => setConfirmClear(false)}
-        />
-      )}
-      {deleteId && (
-        <Dialog
-          title={`${roster.players.find((p) => p.id === deleteId)?.name ?? ''} löschen?`}
-          text="Der Name wird aus der gespeicherten Liste entfernt. Zum Aussetzen für eine Runde lieber den Schalter benutzen."
-          confirmLabel="Löschen"
-          danger
-          onConfirm={() => {
-            setRoster({ ...roster, players: roster.players.filter((p) => p.id !== deleteId) });
-            setDeleteId(null);
-          }}
-          onCancel={() => setDeleteId(null)}
-        />
-      )}
+      <Presence>
+        {info && <RoleInfoSheet roles={[info]} title={ROLES[info].name} onClose={() => setInfo(null)} />}
+      </Presence>
+      <Presence>
+        {confirmClear && (
+          <Dialog
+            title="Alle Namen löschen?"
+            text="Die gespeicherte Spielerliste wird komplett geleert. Das kann nicht rückgängig gemacht werden."
+            confirmLabel="Alle löschen"
+            danger
+            onConfirm={() => {
+              setRoster({ ...roster, players: [] });
+              setConfirmClear(false);
+            }}
+            onCancel={() => setConfirmClear(false)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {deleteId && (
+          <Dialog
+            title={`${roster.players.find((p) => p.id === deleteId)?.name ?? ''} löschen?`}
+            text="Der Name wird aus der gespeicherten Liste entfernt. Zum Aussetzen für eine Runde lieber den Schalter benutzen."
+            confirmLabel="Löschen"
+            danger
+            onConfirm={() => {
+              setRoster({ ...roster, players: roster.players.filter((p) => p.id !== deleteId) });
+              setDeleteId(null);
+            }}
+            onCancel={() => setDeleteId(null)}
+          />
+        )}
+      </Presence>
     </main>
   );
 }

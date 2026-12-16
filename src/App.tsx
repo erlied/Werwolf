@@ -20,6 +20,7 @@ import { DealScreen } from './screens/DealScreen';
 import { ReadyScreen } from './screens/ReadyScreen';
 import { GameScreen } from './screens/GameScreen';
 import { EndScreen } from './screens/EndScreen';
+import { Presence } from './components/Presence';
 
 type MenuScreen = 'start' | 'setup' | 'settings';
 
@@ -58,7 +59,7 @@ export function App() {
       if (isCameraUnlocked() && !isRecording()) setCameraSheet(true);
     });
   }, []);
-  const cameraOverlay = cameraSheet ? <CameraSheet onClose={() => setCameraSheet(false)} /> : null;
+  const cameraOverlay = <Presence>{cameraSheet && <CameraSheet onClose={() => setCameraSheet(false)} />}</Presence>;
   useEffect(() => {
     if (session) saveSession(session);
   }, [session]);

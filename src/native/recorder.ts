@@ -25,6 +25,7 @@ interface RecorderPlugin {
   stop(): Promise<{ recording: boolean }>;
   status(): Promise<{ recording: boolean; zoomInfo?: string; zoomPresses?: number; volumeKeys?: string | boolean }>;
   setConfig(opts: { camera: Camera; quality: Quality; unlocked: boolean }): Promise<void>;
+  haptic(opts: { kind: HapticKind }): Promise<void>;
   addListener(
     event: 'state',
     cb: (d: { recording: boolean; reason?: string }) => void,
@@ -128,6 +129,25 @@ export async function recorderDiagnostics(): Promise<{ zoomInfo: string; zoomPre
 
 export function isRecording() {
   return recording;
+}
+
+// ---------------------------------------------------------------- Haptik
+
+/**
+ * Bedeutungen (immer gleich verwenden):
+ * selection – Auswahl ändert sich (Spieler antippen, Schalter)
+ * light     – etwas rastet ein (Karte aufgedeckt, Blatt, Ziehen beginnt)
+ * medium    – Schritt bestätigt
+ * success   – Spielende
+ */
+export type HapticKind = 'selection' | 'light' | 'medium' | 'success';
+
+/** Nur in der iPhone-App; während einer Aufnahme still, damit das Mikrofon nichts hört */
+export function haptic(kind: HapticKind): void {
+  if (!isNativeApp() || recording) return;
+  Recorder.haptic({ kind }).catch(() => {
+    /* ältere App-Version */
+  });
 }
 
 if (isNativeApp()) {

@@ -150,6 +150,7 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setConfig", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
     ]
 
     /// Wurde die Action-Taste gedrückt, bevor das Plugin geladen war (Kaltstart)?
@@ -192,6 +193,28 @@ public class RecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureFileOutputRec
         if RecorderPlugin.pendingToggle {
             RecorderPlugin.pendingToggle = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self.toggleFromShortcut() }
+        }
+    }
+
+    // MARK: Haptik der Oberfläche
+
+    private lazy var selectionHaptic = UISelectionFeedbackGenerator()
+    private lazy var lightHaptic = UIImpactFeedbackGenerator(style: .light)
+    private lazy var mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
+    private lazy var notifyHaptic = UINotificationFeedbackGenerator()
+
+    /// Kurzes Feedback für Tippen und Bestätigen. Während einer Aufnahme still (das Mikrofon würde es hören).
+    @objc func haptic(_ call: CAPPluginCall) {
+        let kind = call.getString("kind") ?? "light"
+        call.resolve()
+        DispatchQueue.main.async {
+            guard !self.wantRecording else { return }
+            switch kind {
+            case "selection": self.selectionHaptic.selectionChanged(); self.selectionHaptic.prepare()
+            case "medium": self.mediumHaptic.impactOccurred(); self.mediumHaptic.prepare()
+            case "success": self.notifyHaptic.notificationOccurred(.success)
+            default: self.lightHaptic.impactOccurred(); self.lightHaptic.prepare()
+            }
         }
     }
 

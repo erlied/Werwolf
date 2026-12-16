@@ -5,6 +5,7 @@ import cardArt from '../assets/card-art.webp';
 import { Dialog } from '../components/Sheet';
 import type { Roster } from '../storage';
 import { isSecretPattern, validateSetup } from '../setup';
+import { Presence } from '../components/Presence';
 
 export function StartScreen({
   roster,
@@ -94,20 +95,24 @@ export function StartScreen({
           {resume ? 'Neues Spiel starten' : 'Spiel starten'}
         </button>
       </div>
-      {secret && <PresetSheet roster={roster} setRoster={setRoster} onClose={() => setSecret(false)} />}
-      {confirmDiscard && (
-        <Dialog
-          title="Gespeichertes Spiel verwerfen?"
-          text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
-          confirmLabel="Verwerfen"
-          danger
-          onConfirm={() => {
-            setConfirmDiscard(false);
-            onDiscardResume();
-          }}
-          onCancel={() => setConfirmDiscard(false)}
-        />
-      )}
+      <Presence>
+        {secret && <PresetSheet roster={roster} setRoster={setRoster} onClose={() => setSecret(false)} />}
+      </Presence>
+      <Presence>
+        {confirmDiscard && (
+          <Dialog
+            title="Gespeichertes Spiel verwerfen?"
+            text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
+            confirmLabel="Verwerfen"
+            danger
+            onConfirm={() => {
+              setConfirmDiscard(false);
+              onDiscardResume();
+            }}
+            onCancel={() => setConfirmDiscard(false)}
+          />
+        )}
+      </Presence>
     </main>
   );
 }

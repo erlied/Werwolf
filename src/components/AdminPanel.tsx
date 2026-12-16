@@ -16,6 +16,7 @@ import {
 import { ROLE_LIST, ROLES, type RoleId } from '../game/roles';
 import { Dialog, Sheet } from './Sheet';
 import { Icon } from './Icon';
+import { Presence } from './Presence';
 
 type Pending =
   | { kind: 'remove'; p: Player }
@@ -181,55 +182,63 @@ export function AdminPanel({
         </div>
       )}
 
-      {pending?.kind === 'remove' && (
-        <Dialog
-          title={`${pending.p.name} aus der Runde entfernen?`}
-          text="Für alle, die nach Hause müssen: Die Person ist einfach weg – ohne Rolleneffekte und ohne Verkündung. In der gespeicherten Spielerliste bleibt der Name stehen."
-          confirmLabel="Entfernen"
-          danger
-          onConfirm={() => act((st) => removePlayer(st, pending.p.id))}
-          onCancel={() => setPending(null)}
-        />
-      )}
-      {pending?.kind === 'kill' && (
-        <Dialog
-          title={`${pending.p.name} töten?`}
-          text="Mit allen Folgen: Liebespartner stirbt mit, Jäger schießt, Hauptmann bestimmt Nachfolger."
-          confirmLabel="Töten"
-          danger
-          onConfirm={() => act((st) => killPlayer(st, pending.p.id))}
-          onCancel={() => setPending(null)}
-        />
-      )}
-      {pending?.kind === 'phase' && (
-        <Dialog
-          title={pending.to === 'night' ? 'Zur Nacht wechseln?' : 'Zum Tag wechseln?'}
-          text={
-            pending.to === 'night'
-              ? 'Der Rest des Tages wird übersprungen und eine neue Nacht beginnt.'
-              : 'Der Rest der Nacht wird übersprungen. Bisherige Nacht-Aktionen werden ausgewertet.'
-          }
-          confirmLabel="Wechseln"
-          onConfirm={() => {
-            act((st) => setPhase(st, pending.to));
-            onClose();
-          }}
-          onCancel={() => setPending(null)}
-        />
-      )}
-      {pending?.kind === 'abort' && (
-        <Dialog
-          title="Runde beenden?"
-          text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
-          confirmLabel="Runde beenden"
-          danger
-          onConfirm={() => {
-            setPending(null);
-            onAbortRound();
-          }}
-          onCancel={() => setPending(null)}
-        />
-      )}
+      <Presence>
+        {pending?.kind === 'remove' && (
+          <Dialog
+            title={`${pending.p.name} aus der Runde entfernen?`}
+            text="Für alle, die nach Hause müssen: Die Person ist einfach weg – ohne Rolleneffekte und ohne Verkündung. In der gespeicherten Spielerliste bleibt der Name stehen."
+            confirmLabel="Entfernen"
+            danger
+            onConfirm={() => act((st) => removePlayer(st, pending.p.id))}
+            onCancel={() => setPending(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {pending?.kind === 'kill' && (
+          <Dialog
+            title={`${pending.p.name} töten?`}
+            text="Mit allen Folgen: Liebespartner stirbt mit, Jäger schießt, Hauptmann bestimmt Nachfolger."
+            confirmLabel="Töten"
+            danger
+            onConfirm={() => act((st) => killPlayer(st, pending.p.id))}
+            onCancel={() => setPending(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {pending?.kind === 'phase' && (
+          <Dialog
+            title={pending.to === 'night' ? 'Zur Nacht wechseln?' : 'Zum Tag wechseln?'}
+            text={
+              pending.to === 'night'
+                ? 'Der Rest des Tages wird übersprungen und eine neue Nacht beginnt.'
+                : 'Der Rest der Nacht wird übersprungen. Bisherige Nacht-Aktionen werden ausgewertet.'
+            }
+            confirmLabel="Wechseln"
+            onConfirm={() => {
+              act((st) => setPhase(st, pending.to));
+              onClose();
+            }}
+            onCancel={() => setPending(null)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {pending?.kind === 'abort' && (
+          <Dialog
+            title="Runde beenden?"
+            text="Der Spielstand wird gelöscht und kann nicht wiederhergestellt werden. Die Spielerliste bleibt erhalten."
+            confirmLabel="Runde beenden"
+            danger
+            onConfirm={() => {
+              setPending(null);
+              onAbortRound();
+            }}
+            onCancel={() => setPending(null)}
+          />
+        )}
+      </Presence>
     </Sheet>
   );
 }
