@@ -1858,3 +1858,28 @@ span.avatar {
   width: 104px;
   height: 104px;
 }
+
+/* Reihenfolge antippen */
+.order-list {
+  position: relative;
+  margin: var(--s3) 0;
+}
+.order-list .row {
+  width: 100%;
+  text-align: left;
+}
+.order-num {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  font-weight: 900;
+}
+.order-num--set {
+  border: 0;
+  background: var(--yellow);
+  color: var(--ink);
+}

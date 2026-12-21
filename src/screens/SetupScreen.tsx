@@ -22,6 +22,7 @@ import { newId, type Roster, type RosterPlayer } from '../storage';
 import { validateSetup } from '../setup';
 import { IconBack, IconGrip, IconTrash } from '../components/Icons';
 import { Dialog } from '../components/Sheet';
+import { OrderSheet } from '../components/OrderSheet';
 import { RoleInfoSheet } from '../components/RoleInfo';
 import { Icon } from '../components/Icon';
 import { Presence, LEAVE_MS } from '../components/Presence';
@@ -134,6 +135,7 @@ export function SetupScreen({
   const [name, setName] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [ordering, setOrdering] = useState(false);
   const [info, setInfo] = useState<RoleId | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -230,6 +232,15 @@ export function SetupScreen({
         </div>
 
         <h2 className="section-title">Spieler ({v.playerCount})</h2>
+        {v.playerCount > 1 && (
+          <button
+            className="btn btn--small btn--ghost btn--block"
+            style={{ marginBottom: 12 }}
+            onClick={() => setOrdering(true)}
+          >
+            Reihenfolge antippen
+          </button>
+        )}
         <div className="group">
           <form className="add-row" onSubmit={addName}>
             <input
@@ -282,7 +293,8 @@ export function SetupScreen({
           </DndContext>
         </div>
         <p className="hint-text">
-          Die Reihenfolge ist die Sitzreihenfolge im Kreis (im Uhrzeigersinn). Zum Ändern am Griff ☰ ziehen.
+          Die Reihenfolge ist die Sitzreihenfolge im Kreis (im Uhrzeigersinn). Zum Ändern am Griff ☰ ziehen oder
+          alle der Reihe nach antippen.
         </p>
         {roster.players.length > 0 && (
           <button className="btn btn--small btn--ghost" style={{ marginTop: 12 }} onClick={() => setConfirmClear(true)}>
@@ -362,6 +374,9 @@ export function SetupScreen({
         </button>
       </div>
 
+      <Presence>
+        {ordering && <OrderSheet roster={roster} setRoster={setRoster} onClose={() => setOrdering(false)} />}
+      </Presence>
       <Presence>
         {info && <RoleInfoSheet roles={[info]} title={ROLES[info].name} onClose={() => setInfo(null)} />}
       </Presence>

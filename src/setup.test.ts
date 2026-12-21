@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeRolesFor, isSecretPattern, orderedDeck, validPreset } from './setup';
+import { freeRolesFor, isSecretPattern, orderByTaps, orderedDeck, validPreset } from './setup';
 import { DEFAULT_SETTINGS } from './game/engine';
 import type { Roster } from './storage';
 
@@ -80,5 +80,20 @@ describe('Rollen an Spielerzahl anpassen', () => {
     const r = fitRoles({ dieb: 1, urwolf: 1, werwolf: 1, seherin: 1 }, 10);
     expect(sum(r)).toBe(12);
     expect((r.werwolf ?? 0) + (r.urwolf ?? 0)).toBe(wolfCount(10));
+  });
+});
+
+describe('Reihenfolge antippen', () => {
+  const ids = (taps: string[]) => orderByTaps(roster({}).players, taps).map((p) => p.id).join('');
+
+  it('setzt Angetippte nach oben, der Rest bleibt wie bisher', () => {
+    expect(ids([])).toBe('abcde');
+    expect(ids(['d'])).toBe('dabce');
+    expect(ids(['d', 'b'])).toBe('dbace');
+    expect(ids(['e', 'c', 'a', 'd', 'b'])).toBe('ecadb');
+  });
+
+  it('verliert und verdoppelt niemanden', () => {
+    expect(ids(['weg', 'c'])).toBe('cabde');
   });
 });

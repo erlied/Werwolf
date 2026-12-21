@@ -1,7 +1,7 @@
 // Prüfung der Spieler-/Rollenauswahl vor dem Start (ohne UI)
 import { requiredCards, shuffleArray } from './game/engine';
 import { ROLE_LIST, ROLES, type RoleId } from './game/roles';
-import type { Roster } from './storage';
+import type { Roster, RosterPlayer } from './storage';
 
 export interface SetupCheck {
   ok: boolean;
@@ -46,6 +46,12 @@ export function validateSetup(roster: Roster): SetupCheck {
   const wolves = deck.filter((r) => ROLES[r].team === 'werwolf' || r === 'weisserwolf').length;
   if (wolves === 0) return { ...base, ok: false, message: 'Es muss mindestens einen Werwolf geben.' };
   return { ...base, ok: true, message: `${players.length} Spieler, ${deck.length} Rollen – passt!` };
+}
+
+/** Sitzreihenfolge durch Antippen: Angetippte zuerst (in Tipp-Reihenfolge), alle anderen dahinter wie bisher */
+export function orderByTaps(players: RosterPlayer[], taps: string[]): RosterPlayer[] {
+  const first = taps.flatMap((id) => players.find((p) => p.id === id) ?? []);
+  return [...first, ...players.filter((p) => !taps.includes(p.id))];
 }
 
 /**
