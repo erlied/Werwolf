@@ -23,10 +23,18 @@ public final class AppModel {
     }
 
     public private(set) var menu = Menu.start
-    public private(set) var direction = Direction.none
+    public private(set) var direction = Direction.none {
+        didSet { navigations += 1 }
+    }
     public private(set) var session: Session? {
         didSet { if let session { storage.save(session) } }
     }
+
+    /// Zählt Spielschritte, damit jeder neu einblendet; `steppedBack`: der letzte war ein Zurücknehmen
+    public private(set) var revision = 0
+    public private(set) var steppedBack = false
+    /// Zählt Wechsel zwischen Bildschirmen
+    public private(set) var navigations = 0
 
     /// Runde vom letzten Mal, die sich fortsetzen lässt
     public private(set) var saved: Session?
@@ -149,13 +157,22 @@ public final class AppModel {
     @discardableResult
     public func perform(_ action: (GameState) -> GameState?) -> Bool {
         guard var next = session, next.store.apply(action) else { return false }
-        session = next
+        commit(next, back: false)
         return true
     }
 
     public func undo() {
         guard var next = session, next.store.undo() else { return }
+        commit(next, back: true)
+    }
+
+    private func commit(_ next: Session, back: Bool) {
+        let before = screen
         session = next
+        revision += 1
+        steppedBack = back
+        // Spielende und zurück: überblenden, nicht seitlich gleiten
+        if screen != before { direction = .none }
     }
 
     /// Vor dem Wechsel in den Hintergrund: alles sicher schreiben

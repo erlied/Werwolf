@@ -70,3 +70,25 @@ public enum CardRelease: Sendable, Equatable {
         return velocity < -flickSpeed ? .up : .down
     }
 }
+
+/// Geschwindigkeit eines Fingers beim Loslassen, gemittelt über die letzten 100 ms
+public struct FlickMeter: Sendable {
+    static let window = 0.1
+
+    private var samples: [(y: Double, t: Double)] = []
+
+    public init() {}
+
+    public mutating func add(_ y: Double, at time: Double) {
+        samples.append((y, time))
+        while samples.count > 2, time - samples[0].t > Self.window { samples.removeFirst() }
+    }
+
+    /// Punkte/s, negativ = nach oben. Hat der Finger zuletzt geruht, ist sie 0.
+    public func velocity(at time: Double) -> Double {
+        guard samples.count >= 2, let last = samples.last, time - last.t <= Self.window,
+            let first = samples.first(where: { last.t - $0.t <= Self.window }), last.t > first.t
+        else { return 0 }
+        return (last.y - first.y) / (last.t - first.t)
+    }
+}

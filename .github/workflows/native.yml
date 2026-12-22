@@ -1,0 +1,105 @@
+name: Native App prüfen und bauen
+
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+
+jobs:
+  logik:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path ios/WerwolfKit
+
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: App bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/Werwolf.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=2.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build > build.log 2>&1 || {
+              grep -E "error:" build.log | sort -u | head -80
+              tail -n 20 build.log
+              exit 1
+            }
+          grep -E "warning:" build.log | sort -u | head -40 || true
+      - name: IPA packen
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          test -d Payload/App.app/Metadata.appintents || { echo "::error::Metadata.appintents fehlt"; exit 1; }
+          zip -qry Werwolf.ipa Payload
+          ls -lh Werwolf.ipa
+          find Payload -type f | sort | head -50
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Werwolf-nativ-ipa
+          path: Werwolf.ipa
+
+  durchlauf:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [MenuTests, DealTests, GameTests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulator starten
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          found = [(rt, d['udid']) for rt, ds in json.load(sys.stdin)['devices'].items() if 'iOS-18' in rt for d in ds if d['name'] == 'iPhone 16 Pro']
+          print(sorted(found)[-1][1])")
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
+      - name: Durchlauf mit Bildern
+        run: |
+          mkdir -p "$PWD/shots"
+          export TEST_RUNNER_SHOTS="$PWD/shots"
+          xcodebuild test \
+            -project ios/Werwolf.xcodeproj -scheme App \
+            -destination "id=$DEVICE" -derivedDataPath build \
+            -only-testing:WerwolfUITests/${{ matrix.tests }} \
+            CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || {
+              grep -E "error:|failed|Crash|Fatal" test.log | sort -u | head -80
+              tail -n 15 test.log
+              exit 1
+            }
+          grep -E "Test Case.*(passed|failed)" test.log
+      - name: Bilder ins Protokoll (verkleinert)
+        if: always()
+        run: |
+          cd shots
+          for f in *.png; do
+            sips -Z 874 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" > /dev/null
+            echo "BILD ${f%.png}"
+            base64 -b 4000 -i "${f%.png}.jpg"
+          done
+          echo "BILD-ENDE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bilder-${{ matrix.tests }}
+          path: shots/*.png

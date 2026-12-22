@@ -73,6 +73,14 @@ private func roster(_ preset: [String: RoleId] = [:], eActive: Bool = true) -> R
         #expect(run([(2, 0, 0.5), (2, 0.6, 0.7), (2, 0.8, 0.9)]) == [false, false, false])
     }
 
+    @Test("Geschwindigkeit beim Loslassen: letzte 100 ms, Ruhe zählt als 0") func flick() {
+        var m = FlickMeter()
+        #expect(m.velocity(at: 0) == 0)
+        for i in 0...10 { m.add(Double(i) * -10, at: Double(i) * 0.02) }
+        #expect(abs(m.velocity(at: 0.21) + 500) < 1)
+        #expect(m.velocity(at: 0.4) == 0)
+    }
+
     @Test("Karte loslassen: Tipp wechselt, Schnippen hält oben, sonst fällt sie zurück") func card() {
         #expect(CardRelease.decide(moved: false, lifted: false, velocity: 0) == .up)
         #expect(CardRelease.decide(moved: false, lifted: true, velocity: 0) == .down)
