@@ -21,7 +21,7 @@ jobs:
       - run: swift test --package-path ios/WerwolfKit
 
   ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -108,7 +108,7 @@ jobs:
 
   # Nur bis zum Wechsel: Daten der Capacitor-App müssen nach dem Update noch da sein
   uebernahme:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -155,7 +155,7 @@ jobs:
           xcrun simctl terminate "$DEVICE" app.werwolf.erzaehler
           sleep 3
           xcrun simctl install "$DEVICE" build-ios/Build/Products/Debug-iphonesimulator/App.app
-          start 12 uebernahme-neu
+          start 25 uebernahme-neu
           HOME_DIR=$(xcrun simctl get_app_container "$DEVICE" app.werwolf.erzaehler data)
           ls -la "$HOME_DIR/Library" "$HOME_DIR/Library/Application Support/Werwolf"
           plutil -p "$HOME_DIR/Library/Preferences/app.werwolf.erzaehler.plist" || true
