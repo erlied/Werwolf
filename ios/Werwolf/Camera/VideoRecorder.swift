@@ -1,5 +1,4 @@
 @preconcurrency import AVFoundation
-import Photos
 import UIKit
 
 /// Nimmt mit der Kamera auf, während die App bedient wird.
@@ -31,6 +30,10 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
     /// Diagnose für die Kamera-Einstellungen: Zoom-Status und empfangene Tastendrücke
     private var zoomInfo = "Noch keine Aufnahme"
     private var zoomPresses = 0
+    /// Was zuletzt schiefging, für die Diagnose
+    private var problem: String?
+    /// Qualitäten, die nachweislich mit beiden Kameras zugleich gehen
+    private var dualWorks: Set<String> = []
 
     /// Nutzer will aufnehmen (bleibt beim Wechsel zwischen zwei Teil-Dateien gesetzt)
     private var wantRecording = false
@@ -81,8 +84,21 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
     /// Qualitäten, die dieses iPhone mit der Kamera-Auswahl aufnehmen kann
     func formats(for camera: CameraModel.Camera) async -> [VideoPreset] {
         await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: Self.supported(camera)) }
+            queue.async {
+                let found = Self.supported(camera)
+                done.resume(returning: camera == .both ? found.filter(self.worksWithBoth) : found)
+            }
         }
+    }
+
+    /// Nur auf `queue` aufrufen. Einzeln geht eine Qualität oft, mit beiden Kameras zugleich ist sie dann zu viel.
+    private func worksWithBoth(_ preset: VideoPreset) -> Bool {
+        if dualWorks.contains(preset.id) { return true }
+        // Während einer Aufnahme oder ohne Erlaubnis lässt es sich nicht ausprobieren
+        guard !wantRecording, CameraTools.cameraAllowed else { return true }
+        guard (try? DualRecorder(preset: preset, onFile: { _ in }, onFailure: {})) != nil else { return false }
+        dualWorks.insert(preset.id)
+        return true
     }
 
     private static func supported(_ camera: CameraModel.Camera) -> [VideoPreset] {
@@ -102,14 +118,18 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
 
     /// Diagnose der letzten Aufnahme (Zoom-Status, empfangene Lautstärketasten)
     @MainActor func diagnostics() async -> String {
-        let (zoom, presses) = await withCheckedContinuation { done in
-            queue.async { done.resume(returning: (self.zoomInfo, self.zoomPresses)) }
+        let (zoom, presses, problem) = await withCheckedContinuation { done in
+            queue.async { done.resume(returning: (self.zoomInfo, self.zoomPresses, self.problem)) }
         }
-        return """
-            Zoom: \(zoom)
-            Lautstärketasten empfangen: \(presses)×
-            Tasten-Erkennung gestartet: \(volumeButtons.diagnostics)
-            """
+        var lines = [
+            "Zoom: \(zoom)",
+            "Lautstärketasten empfangen: \(presses)×",
+            "Tasten-Erkennung gestartet: \(volumeButtons.diagnostics)",
+        ]
+        if let problem { lines.append("Problem: \(problem)") }
+        let waiting = await VideoStore.shared.waiting
+        if waiting > 0 { lines.append("Noch nicht in Fotos: \(waiting) (nächster Versuch beim Start der App)") }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: Aufnahme
@@ -131,12 +151,16 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
 
     private func beginRecording(camera: String, presetId: String) async {
         let preset = supportedPreset(camera: camera, presetId: presetId)
-        guard await CameraTools.requestAccess() else { return }
+        guard await CameraTools.requestAccess() else {
+            await CameraTools.vibrate(times: 3)
+            return
+        }
         self.queue.async {
             if self.wantRecording { return }
+            self.problem = nil
             do {
                 if camera == "both" {
-                    let d = try DualRecorder(preset: preset) { [weak self] url in self?.save(url) }
+                    let d = try self.makeDual(preset)
                     self.dual = d
                     d.start()
                 } else {
@@ -146,6 +170,7 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
                 }
             } catch {
                 self.dual = nil
+                self.problem = error.localizedDescription
                 DispatchQueue.main.async { CameraTools.vibrate(times: 3) }
                 return
             }
@@ -167,6 +192,28 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
         }
     }
 
+    /// Beide Kameras in der gewünschten Qualität, sonst in der nächstkleineren, die das iPhone schafft
+    private func makeDual(_ wanted: VideoPreset) throws -> DualRecorder {
+        let smaller = videoPresets.prefix { $0.id != wanted.id }.reversed()
+        var firstError: Error?
+        for preset in [wanted] + smaller {
+            do {
+                let recorder = try DualRecorder(
+                    preset: preset, onFile: { [weak self] url in self?.save(url) },
+                    onFailure: { [weak self] in
+                        self?.queue.async { self?.stopAll(problem: "Aufnahme abgebrochen (Speicher voll?)") }
+                    })
+                if let firstError {
+                    problem = "\(firstError.localizedDescription) Aufgenommen wird mit \(preset.label)."
+                }
+                return recorder
+            } catch {
+                firstError = firstError ?? error
+            }
+        }
+        throw firstError ?? RecorderError("Kamera nicht verfügbar")
+    }
+
     // MARK: Ablauf
 
     @objc private func handleInterruption(_ note: Notification) {
@@ -175,10 +222,11 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
         }
     }
 
-    /// Nur auf `queue` aufrufen.
-    private func stopAll() {
+    /// Nur auf `queue` aufrufen. Mit `problem` vibriert es dreimal statt zweimal.
+    private func stopAll(problem: String? = nil) {
         guard wantRecording else { return }
         wantRecording = false
+        if let problem { self.problem = problem }
         segmentTimer?.cancel()
         segmentTimer = nil
         pendingHalf = nil
@@ -193,7 +241,7 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
         DispatchQueue.main.async {
             self.volumeButtons.stop()
             CameraModel.shared.isRecording = false
-            CameraTools.vibrate(times: 2)
+            CameraTools.vibrate(times: problem == nil ? 2 : 3)
         }
     }
 
@@ -223,8 +271,13 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
         if FileManager.default.fileExists(atPath: outputFileURL.path) {
             save(outputFileURL)
         }
+        // Beim geplanten Wechsel zwischen zwei Dateien gibt es keinen Fehler
+        let failure = error.map { ($0 as? AVError)?.code == .sessionWasInterrupted ? nil : $0.localizedDescription }
         queue.async {
-            if self.wantRecording && self.dual == nil {
+            if let failure, self.wantRecording {
+                // z. B. Speicher voll: nicht so tun, als liefe die Aufnahme weiter
+                self.stopAll(problem: failure)
+            } else if self.wantRecording && self.dual == nil {
                 // Umschalten 4K/120 (1×) ↔ 4K/60 (0,5×): zwischen zwei Dateien neu einrichten
                 if let half = self.pendingHalf, let base = self.backBase {
                     self.pendingHalf = nil
@@ -233,8 +286,14 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
                         self.isHalf = half
                         DispatchQueue.main.async { CameraTools.tap(times: half ? 1 : 2) }
                     } catch {
-                        self.zoomInfo = "Umschalten fehlgeschlagen: \(error.localizedDescription)"
+                        self.problem = "Umschalten fehlgeschlagen: \(error.localizedDescription)"
+                        // zurück zur bisherigen Einstellung
+                        try? self.configureSingle(position: .back, preset: base, half: self.isHalf)
                     }
+                }
+                // Ohne Kamera-Verbindung würde `startRecording` die App beenden
+                guard self.output.connection(with: .video)?.isActive == true else {
+                    return self.stopAll(problem: self.problem ?? "Die Kamera liefert kein Bild mehr")
                 }
                 self.output.startRecording(to: CameraTools.tempURL("cam"), recordingDelegate: self)
             } else if !self.wantRecording && self.session.isRunning {
@@ -245,17 +304,9 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
 
     private func save(_ url: URL) {
         Task {
-            // Hält die App am Leben, falls sie gerade verlassen wird
-            let background = await BackgroundTime("werwolf-save")
-            await Self.addToPhotos(url)
-            try? FileManager.default.removeItem(at: url)
-            await background.end()
-        }
-    }
-
-    private static func addToPhotos(_ url: URL) async {
-        try? await PHPhotoLibrary.shared().performChanges {
-            PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            guard await !VideoStore.shared.save(url) else { return }
+            queue.async { self.problem = "Video konnte nicht in Fotos gespeichert werden, es bleibt in der App" }
+            await CameraTools.vibrate(times: 3)
         }
     }
 
@@ -381,21 +432,5 @@ final class VideoRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unch
                 conn.preferredVideoStabilizationMode = .standard
             }
         }
-    }
-}
-
-/// Zusätzliche Zeit im Hintergrund, bis `end()` gerufen wird oder iOS sie beendet
-@MainActor
-private final class BackgroundTime {
-    private var id = UIBackgroundTaskIdentifier.invalid
-
-    init(_ name: String) {
-        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
-    }
-
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
     }
 }

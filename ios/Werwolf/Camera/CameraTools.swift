@@ -58,6 +58,18 @@ enum CameraTools {
         if conn.isVideoRotationAngleSupported(90) { conn.videoRotationAngle = 90 }
     }
 
+    static var cameraAllowed: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
+
+    static var photosAllowed: Bool {
+        [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .addOnly))
+    }
+
+    /// Schon einmal abgelehnt? Dann fragt iOS nicht mehr nach.
+    static var accessDenied: Bool {
+        [AVMediaType.video, .audio].contains { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: $0)) }
+            || [.denied, .restricted].contains(PHPhotoLibrary.authorizationStatus(for: .addOnly))
+    }
+
     static func requestAccess() async -> Bool {
         let video = await AVCaptureDevice.requestAccess(for: .video)
         let audio = await AVCaptureDevice.requestAccess(for: .audio)

@@ -5,10 +5,16 @@ struct CameraSheet: View {
     @Environment(CameraModel.self) private var camera
     @State private var qualities: [VideoPreset]?
     @State private var diagnostics: String?
+    @State private var denied = CameraTools.accessDenied
 
     var body: some View {
         @Bindable var camera = camera
         SheetView(title: "Kamera") {
+            if denied {
+                Notice(
+                    ok: false,
+                    text: "Kein Zugriff auf Kamera, Mikrofon oder Fotos. Bitte in den iPhone-Einstellungen erlauben.")
+            }
             SectionTitle("Kamera", top: 4)
             Segmented(
                 label: "Kamera", items: CameraModel.Camera.allCases.map { .init(value: $0, label: $0.label) },
@@ -36,6 +42,9 @@ struct CameraSheet: View {
             qualities = found
             // Nicht unterstützte Qualität automatisch auf die beste mögliche setzen
             if let best = found.last, !found.contains(where: { $0.id == camera.quality }) { camera.quality = best.id }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            denied = CameraTools.accessDenied
         }
         .task { diagnostics = await VideoRecorder.shared.diagnostics() }
     }

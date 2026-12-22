@@ -33,6 +33,9 @@ final class SegmentWriter: @unchecked Sendable {
         }
     }
 
+    /// z. B. weil der Speicher voll ist
+    var failed: Bool { writer.status == .failed }
+
     func appendVideo(_ sample: CMSampleBuffer) {
         if !started {
             guard writer.startWriting() else { return }
@@ -74,9 +77,13 @@ final class DualRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     private var writers: [String: SegmentWriter] = [:]
     private var recording = false
     private let onFile: @Sendable (URL) -> Void
+    private let onFailure: @Sendable () -> Void
 
-    init(preset: VideoPreset, onFile: @escaping @Sendable (URL) -> Void) throws {
+    init(
+        preset: VideoPreset, onFile: @escaping @Sendable (URL) -> Void, onFailure: @escaping @Sendable () -> Void
+    ) throws {
         self.onFile = onFile
+        self.onFailure = onFailure
         super.init()
         guard AVCaptureMultiCamSession.isMultiCamSupported else {
             throw RecorderError("Dieses iPhone kann nicht mit beiden Kameras gleichzeitig filmen")
@@ -179,6 +186,10 @@ final class DualRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
             writers["hinten"]?.appendVideo(sampleBuffer)
         } else if output === frontOut {
             writers["vorne"]?.appendVideo(sampleBuffer)
+        }
+        if writers.isEmpty || writers.values.contains(where: \.failed) {
+            recording = false
+            onFailure()
         }
     }
 }

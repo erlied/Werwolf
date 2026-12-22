@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             }
         #endif
         if Self.storage.isEmpty { Task { await WebImport.run(into: Self.model) } }
+        Task { await VideoStore.shared.retry() }
         return true
     }
 
