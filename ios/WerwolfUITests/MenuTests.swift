@@ -4,10 +4,6 @@ import XCTest
 final class MenuTests: SceneTest {
     private var art: XCUIElement { app.images["Wolf heult vor dem Vollmond im Wald"].firstMatch }
 
-    private func twoFingers() {
-        app.windows.firstMatch.tap(withNumberOfTaps: 3, numberOfTouches: 2)
-    }
-
     func testEmpty() {
         launch()
         shot("01-start-leer")
@@ -114,22 +110,21 @@ final class MenuTests: SceneTest {
         shot("17-start-punkt")
     }
 
+    /// Das Kamera-Blatt; die Geste dazu prüft „zwei Finger, dreimal tippen“ in WerwolfKit
     func testCamera() {
-        launch("voll", unlocked: true)
-        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
-        for _ in 0..<4 where !button("Fertig").exists {
-            twoFingers()
-            _ = button("Fertig").waitForExistence(timeout: 1.5)
-        }
+        launch("voll", unlocked: true, camera: true)
+        XCTAssertTrue(button("Fertig").waitForExistence(timeout: 8))
+        pause(1)
         shot("18-kamera")
         tap("Vorne")
+        pause(0.5)
         tap("Fertig")
+        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
     }
 
     func testCameraLocked() {
-        launch("voll")
+        launch("voll", camera: true)
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
-        twoFingers()
-        XCTAssertFalse(button("Fertig").waitForExistence(timeout: 1.5))
+        XCTAssertFalse(button("Fertig").waitForExistence(timeout: 4))
     }
 }

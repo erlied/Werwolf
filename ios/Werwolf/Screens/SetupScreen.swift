@@ -90,8 +90,10 @@ struct SetupScreen: View {
     private func addName() -> Bool {
         let new = trimmedName
         guard !new.isEmpty else { return false }
-        withAnimation(Motion.snappy()) { model.roster.players.append(RosterPlayer(name: new)) }
-        name = ""
+        withAnimation(Motion.snappy()) {
+            model.roster.players.append(RosterPlayer(name: new))
+            name = ""
+        }
         return true
     }
 

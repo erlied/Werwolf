@@ -13,6 +13,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ = Self.launchedAt
         #if DEBUG
             if ProcessInfo.processInfo.environment["WERWOLF_RESUME"] == "1" { Self.model.resume() }
+            // XCUITest kann nicht mit zwei Fingern dreimal tippen
+            if ProcessInfo.processInfo.environment["WERWOLF_CAMERA"] == "1" {
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    CameraModel.shared.openSettings()
+                }
+            }
         #endif
         if Self.storage.isEmpty { Task { await WebImport.run(into: Self.model) } }
         return true
