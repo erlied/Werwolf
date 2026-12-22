@@ -4,6 +4,10 @@ on:
   push:
     branches: ['claude/**']
   workflow_dispatch:
+    inputs:
+      test:
+        description: Nur diesen Bedientest, auf allen vier Macs zugleich (z. B. GameTests/testOverlays)
+        default: ''
 
 permissions:
   contents: read
@@ -96,7 +100,7 @@ jobs:
           xcodebuild test \
             -project ios/Werwolf.xcodeproj -scheme App \
             -destination "id=$DEVICE" -derivedDataPath build \
-            ${{ matrix.auswahl }} \
+            ${{ inputs.test && format('-only-testing:WerwolfUITests/{0}', inputs.test) || matrix.auswahl }} \
             CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || {
               grep -E "error:|failed|Crash|Fatal" test.log | sort -u | head -80
               tail -n 15 test.log
