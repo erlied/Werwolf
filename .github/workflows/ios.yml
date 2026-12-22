@@ -13,33 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ipa:
-    runs-on: macos-15-intel
+  logik:
+    runs-on: ubuntu-latest
+    container: swift:6.1
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - name: Web-App bauen
-        run: npm run build
-      - name: Capacitor synchronisieren
-        run: npx cap sync ios
-      - name: Xcode-Version
-        run: xcodebuild -version
+      - run: swift test --package-path ios/WerwolfKit
+
+  ipa:
+    needs: logik
+    runs-on: macos-15-intel
+    env:
+      # Mit neuerem Xcode bekämen Bedienelemente das Aussehen von iOS 26
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
       - name: App bauen (ohne Signatur)
         run: |
           set -o pipefail
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -project ios/Werwolf.xcodeproj \
             -scheme App \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=2.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build 2>&1 | tee build.log | tail -n 40 || {
               grep -E "error:" build.log | sort -u | head -30 | sed 's/^/::error::/'
               exit 1

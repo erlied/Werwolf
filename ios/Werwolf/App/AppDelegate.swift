@@ -14,9 +14,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #if DEBUG
             if ProcessInfo.processInfo.environment["WERWOLF_RESUME"] == "1" { Self.model.resume() }
             // XCUITest kann nicht mit zwei Fingern dreimal tippen
-            if ProcessInfo.processInfo.environment["WERWOLF_CAMERA"] == "1" {
+            if let delay = ProcessInfo.processInfo.environment["WERWOLF_CAMERA"].flatMap(Double.init) {
                 Task {
-                    try? await Task.sleep(for: .seconds(1.5))
+                    try? await Task.sleep(for: .seconds(delay))
                     CameraModel.shared.openSettings()
                 }
             }

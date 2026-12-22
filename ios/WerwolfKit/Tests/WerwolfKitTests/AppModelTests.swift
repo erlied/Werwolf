@@ -125,4 +125,18 @@ import Testing
         #expect(launch().roster.players.map(\.name) == ["Mia"])
         #expect(launch().saved?.store == store)
     }
+
+    @Test("Übernahme lässt von Hand eingestellte Rollen unverändert") func adoptKeepsRoles() {
+        var old = Roster(players: names.prefix(8).map { RosterPlayer(id: $0, name: $0) })
+        old.roles = [.werwolf: 3, .seherin: 1, .dorfbewohner: 4]
+        old.roleBase = old.roles
+        let m = launch()
+        m.adopt(roster: old, session: nil)
+        #expect(m.roster.roles == old.roles)
+        m.flush()
+        #expect(launch().roster.roles == old.roles)
+        // Danach passt sich alles wieder wie gewohnt an
+        m.roster.players[0].active = false
+        #expect(m.roster.roles == fitRoles(old.roles, 7))
+    }
 }

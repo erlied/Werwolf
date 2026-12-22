@@ -40,6 +40,7 @@ public final class AppModel {
     public private(set) var saved: Session?
 
     @ObservationIgnored private let storage: Storage
+    @ObservationIgnored private var adopting = false
 
     public init(storage: Storage) {
         self.storage = storage
@@ -68,7 +69,7 @@ public final class AppModel {
     private func rosterChanged(from old: Roster) {
         guard roster != old else { return }
         // Rollen automatisch an die Zahl der Mitspieler anpassen
-        if roster.activePlayers.count != old.activePlayers.count {
+        if !adopting, roster.activePlayers.count != old.activePlayers.count {
             var next = roster
             next.refitRoles()
             if next != roster {
@@ -82,7 +83,10 @@ public final class AppModel {
 
     /// Einmalige Übernahme aus der früheren Web-Fassung
     public func adopt(roster: Roster?, session: Session?) {
+        // Die Rollen sind schon von Hand eingestellt und bleiben genau so
+        adopting = true
         if let roster { self.roster = roster }
+        adopting = false
         storage.save(self.roster)
         if let session, self.session == nil, session.store.state.phase != .over {
             saved = session

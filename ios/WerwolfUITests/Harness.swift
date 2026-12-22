@@ -20,11 +20,12 @@ class SceneTest: XCTestCase {
     }
 
     /// `folder`: gleicher Name = gleiche gespeicherte Daten wie beim vorigen Start
-    func launch(_ scene: String? = nil, resume: Bool = false, unlocked: Bool = false, camera: Bool = false, folder: String? = nil) {
+    func launch(_ scene: String? = nil, resume: Bool = false, unlocked: Bool = false, camera: Double? = nil, folder: String? = nil) {
         app.launchEnvironment = [
             "WERWOLF_TEST": folder ?? UUID().uuidString, "WERWOLF_STILL": "1", "WERWOLF_RESUME": resume ? "1" : "0",
-            "WERWOLF_CAMERA": camera ? "1" : "0",
         ]
+        // Kamera-Einstellungen so viele Sekunden nach dem Start öffnen
+        app.launchEnvironment["WERWOLF_CAMERA"] = camera.map { "\($0)" }
         app.launchArguments = ["-werwolf.unlocked", unlocked ? "YES" : "NO"]
         if let scene, let data = Self.scenes[scene] as? [String: Any] {
             for (key, name) in [("roster", "WERWOLF_ROSTER"), ("session", "WERWOLF_SESSION")] {

@@ -21,7 +21,12 @@ enum WebImport {
 
     static func run(into model: AppModel) async {
         let untouched = model.roster
-        let old = hasWebData ? await read() : nil
+        var old: OldData?
+        if hasWebData {
+            old = await read()
+            // Nicht lesbar: nichts speichern, dann versucht es der nächste Start noch einmal
+            if old == nil { return }
+        }
         // Hat inzwischen schon jemand etwas eingegeben, bleibt das stehen
         guard model.roster == untouched, model.session == nil else { return }
         model.adopt(

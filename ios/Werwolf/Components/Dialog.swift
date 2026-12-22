@@ -18,11 +18,15 @@ extension View {
 private struct DialogPresenter: ViewModifier {
     @Binding var dialog: Dialog?
     @State private var presented = false
+    /// Ebene für die Kamera-Einstellungen, die sich auch über einer Rückfrage öffnen lassen
+    @State private var level = 1
 
     func body(content: Content) -> some View {
         content
             .onChange(of: dialog != nil) { _, open in
-                if open { set(true) }
+                guard open else { return }
+                level = CameraModel.shared.topLevel + 1
+                set(true)
             }
             // Ohne die Bewegung von iOS: Karte und Abdunklung blenden selbst ein und aus
             .fullScreenCover(isPresented: $presented) {
@@ -32,6 +36,8 @@ private struct DialogPresenter: ViewModifier {
                         self.dialog = nil
                         if confirmed { dialog.action() }
                     }
+                    .cameraSheetHost()
+                    .environment(\.sheetLevel, level)
                     .presentationBackground(.clear)
                 }
             }

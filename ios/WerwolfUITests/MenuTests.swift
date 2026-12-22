@@ -112,7 +112,7 @@ final class MenuTests: SceneTest {
 
     /// Das Kamera-Blatt; die Geste dazu prüft „zwei Finger, dreimal tippen“ in WerwolfKit
     func testCamera() {
-        launch("voll", unlocked: true, camera: true)
+        launch("voll", unlocked: true, camera: 1.5)
         XCTAssertTrue(button("Fertig").waitForExistence(timeout: 8))
         pause(1)
         shot("18-kamera")
@@ -123,8 +123,25 @@ final class MenuTests: SceneTest {
     }
 
     func testCameraLocked() {
-        launch("voll", camera: true)
+        launch("voll", camera: 1.5)
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
         XCTAssertFalse(button("Fertig").waitForExistence(timeout: 4))
+    }
+
+    /// Auch über einem Blatt mit offener Rückfrage; danach ist alles wieder bedienbar
+    func testCameraAboveDialog() {
+        launch("n2-dawn", resume: true, unlocked: true, camera: 10)
+        tap("Erzähler-Menü öffnen")
+        pause(0.8)
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Runde beenden'")).firstMatch, "Runde beenden")
+        XCTAssertTrue(button("Vorne").waitForExistence(timeout: 15), "Kamera-Blatt über der Rückfrage")
+        shot("18-kamera-dialog")
+        app.buttons.matching(identifier: "Fertig").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        pause(1)
+        tap("Abbrechen")
+        pause(0.8)
+        tap("Fertig")
+        pause(0.8)
+        tap("Pause")
     }
 }
