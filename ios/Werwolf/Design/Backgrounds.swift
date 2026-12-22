@@ -88,3 +88,21 @@ private extension Backdrop.Kind {
         }
     }
 }
+
+extension Backdrop.Kind {
+    /// Glas verstärkt die Sättigung dessen, was dahinter liegt, um die Hälfte. Die Hintergründe sind
+    /// so weich, dass ein fester Farbton dafür genügt.
+    var glassTint: Color {
+        switch self {
+        case .petrol: Color(hex: 0x004962, 0.5)
+        case .green: Color(hex: 0x67EF3F, 0.5)
+        case .night: Color(hex: 0x0039EE, 0.5)
+        case .day: Color(hex: 0x006CFF, 0.7)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Hintergrund, auf dem gerade gezeichnet wird
+    @Entry var backdrop = Backdrop.Kind.petrol
+}

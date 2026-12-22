@@ -123,7 +123,7 @@ private struct PlayerRow: View {
             .buttonStyle(ShrinkStyle(scale: 1))
             .switchTraits("\(player.name) \(state)", isOn: player.active)
             Button(action: onDelete) { LineIcon(.trash) }
-                .buttonStyle(RoundGlassStyle(fill: .clear))
+                .buttonStyle(RoundGlassStyle())
                 .accessibilityLabel("\(player.name) löschen")
         }
         .padding(.trailing, 4)

@@ -51,7 +51,7 @@ struct PillStyle: ButtonStyle {
                 }
         case .ghost:
             label
-                .foregroundStyle(onPaper ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.foreground))
+                .foregroundStyle(onPaper ? Color.ink : onGreen ? .greenInk : .white)
                 .background {
                     if onPaper {
                         Capsule().fill(Color(hex: pressed ? 0xE2E5EA : 0xEEF0F3))

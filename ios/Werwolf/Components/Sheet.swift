@@ -51,6 +51,8 @@ struct SheetView<Content: View>: View {
         .foregroundStyle(.white)
         .cameraSheetHost()
         .environment(\.sheetLevel, level + 1)
+        .environment(\.backdrop, .petrol)
+        .environment(\.onGreen, false)
         .presentationDetents(full || contentHeight == 0 ? [.large] : [.height(headHeight + contentHeight + 16)])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(20)

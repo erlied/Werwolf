@@ -6,11 +6,14 @@ struct Glass: View {
 
     var radius: CGFloat = .infinity
     var tone = Tone.normal
+    /// Kräftigt die Farbe des Hintergrunds hinter dem Glas
+    var tinted = true
 
     /// Platz für den Schatten rund um die Fläche
     private static let margin: CGFloat = 40
 
     @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.backdrop) private var backdrop
 
     var body: some View {
         Canvas { context, size in
@@ -25,6 +28,7 @@ struct Glass: View {
             if solid {
                 context.fill(shape, with: .color(Color(hex: 0x081E28, 0.65)))
             } else {
+                if tinted { context.fill(shape, with: .color(backdrop.glassTint)) }
                 let (top, bottom) = colors
                 context.fill(
                     shape,

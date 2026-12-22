@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Gerüst eines Bildschirms: Hintergrund bis an den Rand, Inhalt in den sicheren Bereichen, höchstens 560 pt breit
 struct ScreenView<Back: View, Content: View>: View {
+    /// Farbton, den Glasflächen auf diesem Hintergrund annehmen
+    var tint = Backdrop.Kind.petrol
     @ViewBuilder let background: Back
     @ViewBuilder let content: Content
 
@@ -11,15 +13,16 @@ struct ScreenView<Back: View, Content: View>: View {
         VStack(spacing: 0) { content }
             .padding(EdgeInsets(top: 8, leading: 16, bottom: 16, trailing: 16))
             .frame(maxWidth: screen.width >= 600 ? 560 : .infinity, maxHeight: .infinity, alignment: .top)
-            .background { background.ignoresSafeArea() }
             .frame(maxWidth: .infinity)
+            .background { background.ignoresSafeArea() }
             .ignoresSafeArea(.keyboard)
+            .environment(\.backdrop, tint)
     }
 }
 
 extension ScreenView where Back == Backdrop {
     init(_ kind: Backdrop.Kind, @ViewBuilder content: () -> Content) {
-        self.init(background: { Backdrop(kind) }, content: content)
+        self.init(tint: kind, background: { Backdrop(kind) }, content: content)
     }
 }
 

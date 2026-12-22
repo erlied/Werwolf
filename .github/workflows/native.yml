@@ -12,18 +12,18 @@ concurrency:
   group: native-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-
 jobs:
   logik:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    container: swift:6.1
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path ios/WerwolfKit
 
   ipa:
     runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: App bauen (ohne Signatur)
@@ -58,10 +58,8 @@ jobs:
 
   durchlauf:
     runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        tests: [MenuTests, DealTests, GameTests]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: Simulator starten
@@ -81,7 +79,6 @@ jobs:
           xcodebuild test \
             -project ios/Werwolf.xcodeproj -scheme App \
             -destination "id=$DEVICE" -derivedDataPath build \
-            -only-testing:WerwolfUITests/${{ matrix.tests }} \
             CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || {
               grep -E "error:|failed|Crash|Fatal" test.log | sort -u | head -80
               tail -n 15 test.log
@@ -101,5 +98,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Bilder-${{ matrix.tests }}
+          name: Bilder
           path: shots/*.png

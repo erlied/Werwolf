@@ -11,7 +11,6 @@ struct RootView: View {
         let screen = model.screen
         GeometryReader { geo in
             ZStack {
-                Color.petrol.ignoresSafeArea()
                 content(screen)
                     .id(screen)
                     // der alte Bildschirm liegt oben und blendet über dem neuen aus
@@ -21,11 +20,13 @@ struct RootView: View {
                             insertion: .modifier(active: Slide(model, .enter), identity: Slide(model, .rest)),
                             removal: .modifier(active: Slide(model, .leave), identity: Slide(model, .rest))))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(reduceMotion ? Motion.ease() : Motion.easeOut(), value: screen)
             .enter(y: 12, Motion.easeOut(0.32))
             .environment(\.screenSize, geo.fullSize)
         }
         .ignoresSafeArea(.keyboard)
+        .background { Color.petrol.ignoresSafeArea() }
         .cameraSheetHost()
         .environment(model)
         .environment(CameraModel.shared)

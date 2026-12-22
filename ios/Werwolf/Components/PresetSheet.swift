@@ -176,7 +176,7 @@ struct PickTile: View {
             .padding(9)
             .frame(maxWidth: .infinity, minHeight: minHeight)
             .background {
-                Glass(radius: 16)
+                Glass(radius: 16, tinted: false)
                 if isOn { RoundedRectangle(cornerRadius: 16, style: .circular).fill(.glossYellow) }
             }
             .contentShape(RoundedRectangle(cornerRadius: 16))

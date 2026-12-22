@@ -31,7 +31,7 @@ struct GameScreen: View {
         let prompt = state.prompt
         let isDay = state.phase == .day
         let now = current
-        ScreenView {
+        ScreenView(tint: isDay ? .day : .night) {
             // Nacht liegt unten, der Tag blendet darüber ein (Sonnenauf- und -untergang)
             ZStack {
                 Backdrop(.night)

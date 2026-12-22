@@ -24,15 +24,18 @@ struct StartScreen: View {
                     .font(.nunito(.bold, TextSize.sub))
                     .opacity(0.8)
                     .padding(EdgeInsets(top: 8, leading: 0, bottom: 24, trailing: 0))
-                if model.saved != nil { resume.padding(.bottom, 12) }
-                Panel {
-                    MenuRow(icon: "dorf", label: "Spieler (\(check.playerCount))", value: "\(check.cardCount) Rollen") {
-                        model.show(.setup)
+                VStack(spacing: 12) {
+                    if model.saved != nil { resume }
+                    Panel {
+                        MenuRow(icon: "dorf", label: "Spieler (\(check.playerCount))", value: "\(check.cardCount) Rollen") {
+                            model.show(.setup)
+                        }
+                        Line()
+                        MenuRow(icon: "zahnrad", label: "Erweitert") { model.show(.settings) }
                     }
-                    Line()
-                    MenuRow(icon: "zahnrad", label: "Erweitert") { model.show(.settings) }
+                    if !check.ok { Notice(ok: false, text: check.message) }
                 }
-                if !check.ok { Notice(ok: false, text: check.message).padding(.top, 12) }
+                .padding(.horizontal, 16)
             }
             Button(model.saved == nil ? "Spiel starten" : "Neues Spiel starten") { model.startGame() }
                 .buttonStyle(.yellow)

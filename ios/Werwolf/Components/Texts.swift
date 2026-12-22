@@ -52,8 +52,8 @@ struct Notice: View {
             Text(ok ? "✅" : "⚠️").accessibilityHidden(true)
             Text(text)
                 .fixedSize(horizontal: false, vertical: true)
-                .fullWidth()
         }
+        .fullWidth()
         .font(.nunito(.extraBold, TextSize.sub))
         .foregroundStyle(Color(hex: ok ? 0x124A1B : 0x5A3B00))
         .padding(.horizontal, 16)

@@ -2,6 +2,8 @@ import XCTest
 
 /// Start, Spieler & Rollen, Erweitert, geheime Voreinstellung, Kamera
 final class MenuTests: SceneTest {
+    private var art: XCUIElement { app.images["Wolf heult vor dem Vollmond im Wald"].firstMatch }
+
     func testEmpty() {
         launch()
         shot("01-start-leer")
@@ -10,6 +12,8 @@ final class MenuTests: SceneTest {
         shot("02-setup-leer")
         let field = app.textFields["Neuer Spielername"]
         tap(field, "Namensfeld")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        shot("02-setup-tastatur")
         for name in ["Anna", "Ben"] { field.typeText("\(name)\n") }
         XCTAssertTrue(app.keyboards.firstMatch.exists, "Tastatur bleibt für den nächsten Namen offen")
         shot("02-setup-tippen")
@@ -74,7 +78,6 @@ final class MenuTests: SceneTest {
 
     func testSecret() {
         launch("voll")
-        let art = app.images["Wolf heult vor dem Vollmond im Wald"].firstMatch
         XCTAssertTrue(art.waitForExistence(timeout: 5))
         let point = art.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let role = button(startingWith: "Voreingestellt")
@@ -93,7 +96,7 @@ final class MenuTests: SceneTest {
         tap(button(startingWith: "Seherin"), "Seherin")
         pause(0.5)
         shot("14-geheim-gesetzt")
-        let code = app.descendants(matching: .any)["Code"].firstMatch
+        let code = app.textFields["Code"].firstMatch
         scroll(to: code)
         tap(code, "Code")
         code.typeText("0300")
@@ -111,7 +114,7 @@ final class MenuTests: SceneTest {
         launch("voll", unlocked: true)
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
         for _ in 0..<4 where !button("Fertig").exists {
-            app.tap(withNumberOfTaps: 3, numberOfTouches: 2)
+            art.tap(withNumberOfTaps: 3, numberOfTouches: 2)
             _ = button("Fertig").waitForExistence(timeout: 1.5)
         }
         shot("18-kamera")
@@ -122,7 +125,7 @@ final class MenuTests: SceneTest {
     func testCameraLocked() {
         launch("voll")
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
-        app.tap(withNumberOfTaps: 3, numberOfTouches: 2)
+        art.tap(withNumberOfTaps: 3, numberOfTouches: 2)
         XCTAssertFalse(button("Fertig").waitForExistence(timeout: 1.5))
     }
 }

@@ -17,7 +17,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #endif
 
         let window = UIWindow(windowScene: scene)
-        window.backgroundColor = UIColor(red: 0x0E / 255, green: 0x3F / 255, blue: 0x4C / 255, alpha: 1)
+        window.backgroundColor = .black
         window.rootViewController = AppHostingController(rootView: RootView(model: model))
         window.addGestureRecognizer(TwoFingerTapRecognizer { CameraModel.shared.openSettings() })
         window.makeKeyAndVisible()
