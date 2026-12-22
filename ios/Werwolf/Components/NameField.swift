@@ -61,3 +61,15 @@ struct NameField: UIViewRepresentable {
         func textFieldDidEndEditing(_ field: UITextField) { parent.isFocused = false }
     }
 }
+
+private extension String {
+    /// Höchstens so viele UTF-16-Einheiten, ohne ein Zeichen zu zerteilen
+    func limited(to count: Int) -> String {
+        var out = ""
+        for c in self {
+            if out.utf16.count + c.utf16.count > count { break }
+            out.append(c)
+        }
+        return out
+    }
+}
