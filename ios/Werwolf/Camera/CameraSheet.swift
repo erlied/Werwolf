@@ -86,27 +86,22 @@ struct CameraSheet: View {
     }
 }
 
-extension EnvironmentValues {
-    /// 0 = Bildschirm, 1 = Blatt darüber …
-    @Entry var sheetLevel = 0
-}
-
 /// Öffnet die Kamera-Einstellungen über dem, was gerade zu sehen ist (auch über einem offenen Blatt)
 private struct CameraSheetHost: ViewModifier {
-    @Environment(\.sheetLevel) private var level
+    @State private var id = UUID()
     @Environment(CameraModel.self) private var camera
 
     func body(content: Content) -> some View {
         content
             .sheet(
                 isPresented: Binding(
-                    get: { camera.openLevel == level },
-                    set: { if !$0, camera.openLevel == level { camera.openLevel = nil } })
+                    get: { camera.openHost == id },
+                    set: { if !$0, camera.openHost == id { camera.openHost = nil } })
             ) {
                 CameraSheet()
             }
-            .onAppear { camera.topLevel = max(camera.topLevel, level) }
-            .onDisappear { if level > 0, camera.topLevel == level { camera.topLevel = level - 1 } }
+            .onAppear { camera.hostAppeared(id) }
+            .onDisappear { camera.hostDisappeared(id) }
     }
 }
 

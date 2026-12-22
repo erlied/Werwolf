@@ -10,7 +10,6 @@ struct SheetView<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.sheetLevel) private var level
     @State private var contentHeight: CGFloat = 0
     @State private var headHeight: CGFloat = 0
 
@@ -50,7 +49,6 @@ struct SheetView<Content: View>: View {
         .font(.nunito(.bold, TextSize.body))
         .foregroundStyle(.white)
         .cameraSheetHost()
-        .environment(\.sheetLevel, level + 1)
         .environment(\.backdrop, .petrol)
         .environment(\.insideGlass, false)
         .environment(\.onGreen, false)

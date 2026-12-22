@@ -35,10 +35,10 @@ final class CameraModel {
         didSet { ScreenAwake.set(.recording, isRecording) }
     }
 
-    /// Ebene (0 = Bildschirm, 1 = Blatt darüber …), auf der die Einstellungen gerade offen sind
-    var openLevel: Int?
-    /// oberste offene Ebene
-    var topLevel = 0
+    /// Ebene, über der die Einstellungen gerade offen sind
+    var openHost: UUID?
+    /// Offene Ebenen von unten nach oben: Bildschirm, Blätter, Rückfrage
+    @ObservationIgnored private var hosts: [UUID] = []
 
     private enum Keys {
         static let camera = "werwolf.camera"
@@ -63,6 +63,16 @@ final class CameraModel {
 
     /// Zwei Finger, dreimal getippt: nur nach Freischaltung und nicht während einer Aufnahme
     func openSettings() {
-        if unlocked && !isRecording && openLevel == nil { openLevel = topLevel }
+        guard unlocked, !isRecording else { return }
+        if let openHost, hosts.contains(openHost) { return }
+        openHost = hosts.last
+    }
+
+    func hostAppeared(_ id: UUID) {
+        if !hosts.contains(id) { hosts.append(id) }
+    }
+
+    func hostDisappeared(_ id: UUID) {
+        hosts.removeAll { $0 == id }
     }
 }

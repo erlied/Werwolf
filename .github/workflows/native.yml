@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-${{ github.ref }}
+  group: native-${{ github.ref }}-${{ inputs.test }}
   cancel-in-progress: true
 
 jobs:
