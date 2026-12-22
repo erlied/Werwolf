@@ -157,4 +157,23 @@ final class MenuTests: SceneTest {
         pause(1)
         tap("Pause")
     }
+
+    /// Messung: Auf welcher Ebene öffnet sich das Kamera-Blatt über einer Rückfrage?
+    func testCameraLevel() {
+        var report: [String] = []
+        for round in 1...6 {
+            launch("n2-dawn", resume: true, unlocked: true)
+            try? FileManager.default.removeItem(atPath: "/tmp/werwolf-kamera.txt")
+            tap("Erzähler-Menü öffnen")
+            pause(0.8)
+            tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Runde beenden'")).firstMatch, "Runde beenden")
+            XCTAssertTrue(button("Abbrechen").waitForExistence(timeout: 5))
+            pause(0.8)
+            openCamera()
+            let opened = button("Vorne").waitForExistence(timeout: 6)
+            let state = (try? String(contentsOfFile: "/tmp/werwolf-kamera.txt", encoding: .utf8)) ?? "keine Meldung"
+            report.append("\(round): \(opened) (\(state))")
+        }
+        XCTAssertTrue(false, report.joined(separator: " | "))
+    }
 }

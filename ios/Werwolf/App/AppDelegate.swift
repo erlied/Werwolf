@@ -16,7 +16,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             // XCUITest kann nicht mit zwei Fingern dreimal tippen und ruft das Kamera-Blatt so auf
             CFNotificationCenterAddObserver(
                 CFNotificationCenterGetDarwinNotifyCenter(), nil,
-                { _, _, _, _, _ in Task { @MainActor in CameraModel.shared.openSettings() } },
+                { _, _, _, _, _ in
+                    Task { @MainActor in
+                        let camera = CameraModel.shared
+                        let before = "oben \(camera.topLevel), offen \(camera.openLevel ?? -1)"
+                        camera.openSettings()
+                        try? "\(before) -> \(camera.openLevel ?? -1)".write(
+                            toFile: "/tmp/werwolf-kamera.txt", atomically: true, encoding: .utf8)
+                    }
+                },
                 "werwolf.test.kamera" as CFString, nil, .deliverImmediately)
         #endif
         if Self.storage.isEmpty { Task { await WebImport.run(into: Self.model) } }
