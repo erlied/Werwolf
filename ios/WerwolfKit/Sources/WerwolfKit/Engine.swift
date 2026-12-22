@@ -255,13 +255,16 @@ extension GameState {
         }
     }
 
+    /// Solange einer dieser Schritte aussteht, wird der Sieg noch nicht geprüft
+    /// (der Jäger kann noch schießen, der Dieb kann noch zum Werwolf werden).
+    var winnerIsBlocked: Bool {
+        queue.contains { [.announce, .hunter, .thief].contains($0.kind) }
+    }
+
     /// Nächsten Schritt aktivieren (prüft vorher den Sieg)
     mutating func advance() {
         while true {
-            // Solange einer dieser Schritte aussteht, wird der Sieg noch nicht geprüft
-            // (der Jäger kann noch schießen, der Dieb kann noch zum Werwolf werden).
-            let blocked = queue.contains { [.announce, .hunter, .thief].contains($0.kind) }
-            if !blocked, let w = checkWinner() {
+            if !winnerIsBlocked, let w = checkWinner() {
                 endGame(w)
                 return
             }

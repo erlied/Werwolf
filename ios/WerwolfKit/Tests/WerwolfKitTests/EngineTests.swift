@@ -292,6 +292,57 @@ import Testing
         try s.remove("Anna")
         #expect(s.kind == .captainElection)
     }
+
+    @Test("Jäger wird schon bei der Verkündung entfernt: Er schießt nicht mehr") func t47() throws {
+        var s = try Play([.jaeger, .werwolf, .werwolf, .dorfbewohner, .dorfbewohner, .dorfbewohner])
+        try s.next(.nightStart)
+        try s.pick(.wolves, "Anna")
+        #expect(s.kind == .dawn)
+        try s.remove("Anna")
+        #expect(s.kind == .dawn)
+        try s.next(.dawn)
+        #expect(s.kind == .captainElection)
+    }
+
+    @Test("Sieg erst nach dem Dieb: entfernen, töten und Rolle ändern beenden das Spiel nicht vorher") func t48() throws {
+        // Die Werwölfe liegen als Zusatzkarten in der Mitte
+        let deck: [RoleId] = [.dieb, .seherin, .dorfbewohner, .dorfbewohner, .dorfbewohner, .werwolf, .werwolf]
+        for atThief in [false, true] {
+            for change in 0..<3 {
+                var s = try Play(deck, players: 5)
+                if atThief { try s.next(.nightStart) }
+                switch change {
+                case 0: try s.remove("Cleo")
+                case 1: try s.kill("Cleo")
+                default: s.state = try #require(s.state.changingRole("cleo", to: .hexe))
+                }
+                #expect(s.phase == .night)
+                if !atThief { try s.next(.nightStart) }
+                try s.option(.thief, "card0")
+                #expect(s.phase == .night)
+                #expect(try s.player("anna").role == .werwolf)
+            }
+            // Geht der Dieb selbst, gibt es wirklich keinen Werwolf mehr
+            var s = try Play(deck, players: 5)
+            if atThief { try s.next(.nightStart) }
+            try s.remove("Anna")
+            if !atThief { try s.next(.nightStart) }
+            #expect(s.winner == .dorf)
+        }
+    }
+
+    @Test("Sieg erst nach dem Schuss des Jägers, auch wenn der Erzähler eingreift") func t49() throws {
+        var s = try Play([.jaeger, .werwolf, .dorfbewohner, .dorfbewohner, .dorfbewohner])
+        try s.next(.nightStart)
+        try s.pick(.wolves, "Anna")
+        try s.remove("Ben")
+        #expect(s.kind == .dawn)
+        try s.next(.dawn)
+        try s.pick(.hunter, "Cleo")
+        try s.next(.announce)
+        #expect(s.winner == .dorf)
+        #expect(try !s.alive("Cleo"))
+    }
 }
 
 @Suite("Dieb") struct ThiefTests {

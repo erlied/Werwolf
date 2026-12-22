@@ -18,10 +18,15 @@ public extension GameState {
         if guardLast == id { s.guardLast = nil }
         if tetanus?.id == id { s.tetanus = nil }
         // offene Folgeschritte dieses Spielers verwerfen
-        s.queue.removeAll { $0.kind == .hunter && $0.pid == id }
+        func drop(_ steps: inout [Step]) {
+            steps.removeAll { $0.kind == .hunter && $0.pid == id }
+            for i in steps.indices where steps[i].followups != nil { drop(&steps[i].followups!) }
+        }
+        drop(&s.queue)
+        if s.current.followups != nil { drop(&s.current.followups!) }
         if phase == .over { return s }
 
-        if let w = s.checkWinner() {
+        if !s.isUndecided, let w = s.checkWinner() {
             s.endGame(w)
             return s
         }
@@ -53,7 +58,7 @@ public extension GameState {
             s.advance()
             return s
         }
-        if let w = s.checkWinner() {
+        if !s.isUndecided, let w = s.checkWinner() {
             s.endGame(w)
             return s
         }
@@ -84,7 +89,7 @@ public extension GameState {
         var s = self
         s.log.append("Rolle von \(players[i].name): \(players[i].role.def.name) → \(role.def.name)")
         s.players[i].role = role
-        if phase != .over, let w = s.checkWinner() { s.endGame(w) }
+        if phase != .over, !s.isUndecided, let w = s.checkWinner() { s.endGame(w) }
         return s
     }
 
@@ -117,6 +122,12 @@ public extension GameState {
 }
 
 private extension GameState {
+    /// Der laufende Schritt oder einer danach kann den Ausgang noch ändern: Dann wird der Sieg erst später geprüft.
+    var isUndecided: Bool {
+        winnerIsBlocked || [.hunter, .thief].contains(current.kind)
+            || (current.followups ?? []).contains { $0.kind == .hunter }
+    }
+
     mutating func revalidateCurrent() {
         if phase == .over { return }
         switch current.kind {
