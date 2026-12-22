@@ -4,3 +4,8 @@ dev-dist
 *.log
 test-results
 playwright-report
+.build
+.swiftpm
+xcuserdata
+DerivedData
+dist-parity
