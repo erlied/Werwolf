@@ -5,6 +5,7 @@ struct EndScreen: View {
     let state: GameState
     @Environment(AppModel.self) private var model
 
+    private var backdrop: Backdrop.Kind { winner == .werwolf || winner == .weisserwolf ? .night : .day }
     private var winner: Winner { state.winner ?? .niemand }
 
     private var icon: String {
@@ -18,7 +19,7 @@ struct EndScreen: View {
     }
 
     var body: some View {
-        ScreenView(winner == .werwolf || winner == .weisserwolf ? .night : .day) {
+        ScreenView(backdrop) {
             EdgeScroll {
                 head
                 table
@@ -65,7 +66,10 @@ struct EndScreen: View {
             }
         }
         .padding(1)
-        .background(.black.opacity(0.2))
+        .background {
+            backdrop.glassTint
+            Color.black.opacity(0.2)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .circular))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .circular).strokeBorder(.white.opacity(0.2)) }
     }

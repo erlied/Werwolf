@@ -4,7 +4,7 @@ import WerwolfKit
 struct SetupScreen: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
-    @FocusState private var typing: Bool
+    @State private var typing = false
     @State private var ordering = false
     @State private var info: RoleId?
     @State private var dialog: Dialog?
@@ -48,21 +48,8 @@ struct SetupScreen: View {
         }
         Panel {
             HStack(spacing: 8) {
-                TextField(
-                    "", text: $name,
-                    prompt: Text("Name eingeben").foregroundStyle(Color(hex: 0x5B6270))
-                )
-                .inputField(focused: typing)
-                .focused($typing)
-                .textInputAutocapitalization(.words)
-                .submitLabel(.done)
-                .onSubmit {
-                    if addName() { typing = true }
-                }
-                .onChange(of: name) { _, new in
-                    if new.utf16.count > 24 { name = new.limited(to: 24) }
-                }
-                .accessibilityLabel("Neuer Spielername")
+                NameField(text: $name, isFocused: $typing, placeholder: "Name eingeben", maxLength: 24) { addName() }
+                    .inputField(focused: typing)
                 Button("Hinzufügen") { addName() }
                     .buttonStyle(.yellowSmall())
                     .disabled(trimmedName.isEmpty)
@@ -165,6 +152,7 @@ struct SetupScreen: View {
                 }
             if role.def.single {
                 Text("max. 1").font(.nunito(.black, TextSize.caption)).opacity(0.7).frame(minWidth: 44)
+                    .accessibilityHint("Diese Rolle gibt es nur einmal")
             } else {
                 Button { change(role, n + 1) } label: { Text("+").font(.nunito(.black, 26)) }
                     .buttonStyle(RoundGlassStyle(scale: 0.9))

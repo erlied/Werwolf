@@ -105,4 +105,6 @@ extension Backdrop.Kind {
 extension EnvironmentValues {
     /// Hintergrund, auf dem gerade gezeichnet wird
     @Entry var backdrop = Backdrop.Kind.petrol
+    /// Glas auf Glas kräftigt die Farbe nicht noch einmal
+    @Entry var insideGlass = false
 }

@@ -55,13 +55,14 @@ private struct DialogCard: View {
     var body: some View {
         ZStack {
             Color.black.opacity(shown ? 0.45 : 0)
-                .ignoresSafeArea()
                 .onTapGesture { close(false) }
                 .accessibilityHidden(true)
             card
                 .scaleEffect(shown || reduceMotion ? 1 : closing ? 0.94 : 0.9)
                 .opacity(shown ? 1 : 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
         .allowsHitTesting(!closing)
         .onAppear {
             withAnimation(reduceMotion ? Motion.ease() : Motion.spring()) { shown = true }

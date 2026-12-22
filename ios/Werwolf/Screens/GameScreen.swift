@@ -437,6 +437,8 @@ private struct PickStage: View {
                     }
                     if let label = pick.noneLabel { none(label) }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Lebende Spieler")
                 .padding(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -544,7 +546,7 @@ private struct PauseView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x0C163C).ignoresSafeArea()
+            Color(hex: 0x0C163C)
             VStack(spacing: 20) {
                 Icon(name: "sanduhr", emoji: "⏸️", size: 96, shadow: (0.4, 10, 10))
                 Text("Pause").font(.nunito(.black, TextSize.large)).accessibilityAddTraits(.isHeader)
@@ -558,6 +560,7 @@ private struct PauseView: View {
             .multilineTextAlignment(.center)
             .padding(24)
         }
+        .ignoresSafeArea()
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }

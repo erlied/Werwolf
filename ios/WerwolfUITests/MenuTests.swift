@@ -4,6 +4,10 @@ import XCTest
 final class MenuTests: SceneTest {
     private var art: XCUIElement { app.images["Wolf heult vor dem Vollmond im Wald"].firstMatch }
 
+    private func twoFingers() {
+        app.windows.firstMatch.tap(withNumberOfTaps: 3, numberOfTouches: 2)
+    }
+
     func testEmpty() {
         launch()
         shot("01-start-leer")
@@ -39,8 +43,8 @@ final class MenuTests: SceneTest {
         XCTAssertTrue(button("Lena löschen").exists)
         tap("Reihenfolge antippen")
         pause(0.8)
-        tap(button(startingWith: "Mia"), "Mia")
-        tap(button(startingWith: "Tim"), "Tim")
+        tap("Mia")
+        tap("Tim")
         shot("11-reihenfolge")
     }
 
@@ -114,7 +118,7 @@ final class MenuTests: SceneTest {
         launch("voll", unlocked: true)
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
         for _ in 0..<4 where !button("Fertig").exists {
-            art.tap(withNumberOfTaps: 3, numberOfTouches: 2)
+            twoFingers()
             _ = button("Fertig").waitForExistence(timeout: 1.5)
         }
         shot("18-kamera")
@@ -125,7 +129,7 @@ final class MenuTests: SceneTest {
     func testCameraLocked() {
         launch("voll")
         XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
-        art.tap(withNumberOfTaps: 3, numberOfTouches: 2)
+        twoFingers()
         XCTAssertFalse(button("Fertig").waitForExistence(timeout: 1.5))
     }
 }

@@ -198,7 +198,7 @@ private struct DealSlot: View {
             .onEnded { value in
                 guard let t = touch else { return }
                 touch = nil
-                let speed = t.meter.velocity(at: Date.now.timeIntervalSinceReferenceDate)
+                let speed = t.meter.velocity(at: value.time.timeIntervalSinceReferenceDate)
                 set(up: CardRelease.decide(moved: t.moved, lifted: lifted, velocity: speed) == .up)
             }
     }

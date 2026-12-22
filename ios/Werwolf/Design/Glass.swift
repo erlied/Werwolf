@@ -14,6 +14,7 @@ struct Glass: View {
 
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.backdrop) private var backdrop
+    @Environment(\.insideGlass) private var nested
 
     var body: some View {
         Canvas { context, size in
@@ -28,7 +29,7 @@ struct Glass: View {
             if solid {
                 context.fill(shape, with: .color(Color(hex: 0x081E28, 0.65)))
             } else {
-                if tinted { context.fill(shape, with: .color(backdrop.glassTint)) }
+                if tinted && !nested { context.fill(shape, with: .color(backdrop.glassTint)) }
                 let (top, bottom) = colors
                 context.fill(
                     shape,
@@ -114,6 +115,7 @@ struct Panel<Content: View>: View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
             .padding(1)
+            .environment(\.insideGlass, true)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .circular))
             .glass(radius: 20)
             .multilineTextAlignment(.leading)

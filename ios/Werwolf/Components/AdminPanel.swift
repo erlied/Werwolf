@@ -37,7 +37,7 @@ struct AdminPanel: View {
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
                     Button("↩\u{FE0E} Schritt zurück") { model.undo() }.disabled(store.past.isEmpty)
-                    Button("⏭ Überspringen") { model.perform { $0.skippingStep() } }.disabled(over)
+                    Button("⏭\u{FE0E} Überspringen") { model.perform { $0.skippingStep() } }.disabled(over)
                 }
                 GridRow {
                     Button(toNight ? "🌙 Zur Nacht" : "☀️ Zum Tag") {

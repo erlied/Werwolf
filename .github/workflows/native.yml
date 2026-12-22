@@ -58,6 +58,10 @@ jobs:
 
   durchlauf:
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [MenuTests, GameTests]
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
@@ -79,6 +83,7 @@ jobs:
           xcodebuild test \
             -project ios/Werwolf.xcodeproj -scheme App \
             -destination "id=$DEVICE" -derivedDataPath build \
+            ${{ matrix.tests == 'GameTests' && '-only-testing:WerwolfUITests/GameTests' || '-skip-testing:WerwolfUITests/GameTests' }} \
             CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || {
               grep -E "error:|failed|Crash|Fatal" test.log | sort -u | head -80
               tail -n 15 test.log
@@ -98,7 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Bilder
+          name: Bilder-${{ matrix.tests }}
           path: shots/*.png
 
   # Nur bis zum Wechsel: Daten der Capacitor-App müssen nach dem Update noch da sein
@@ -128,6 +133,8 @@ jobs:
           scene = json.load(open('ios/WerwolfUITests/scenes.json'))['n2-vote']
           values = {'werwolf.roster.v1': json.dumps(scene['roster']), 'werwolf.session.v1': json.dumps(scene['session']), 'werwolf.camera.unlocked': '1'}
           seed = ''.join(f'localStorage.setItem({json.dumps(k)},{json.dumps(v)});' for k, v in values.items())
+          # Zum Farbvergleich: laufende Runde öffnen und die Auswahl zeigen
+          seed += "const tippe=(t,ms)=>setTimeout(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t)?.click(),ms);tippe('Fortsetzen',12000);tippe('Auswahl treffen',24000);"
           page = open('dist/index.html').read()
           open('dist/index.html', 'w').write(page.replace('<head>', '<head><script>' + seed + '</script>', 1))
           PY
@@ -142,7 +149,9 @@ jobs:
           mkdir -p shots
           start() { xcrun simctl launch "$DEVICE" app.werwolf.erzaehler; sleep "$1"; xcrun simctl io "$DEVICE" screenshot "shots/$2.png"; }
           xcrun simctl install "$DEVICE" build-App/Build/Products/Debug-iphonesimulator/App.app
-          start 20 uebernahme-alt
+          start 8 uebernahme-alt
+          sleep 12; xcrun simctl io "$DEVICE" screenshot shots/alt-lesen.png
+          sleep 14; xcrun simctl io "$DEVICE" screenshot shots/alt-auswahl.png
           xcrun simctl terminate "$DEVICE" app.werwolf.erzaehler
           sleep 3
           xcrun simctl install "$DEVICE" build-ios/Build/Products/Debug-iphonesimulator/App.app
