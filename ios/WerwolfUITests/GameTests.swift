@@ -66,29 +66,6 @@ final class GameTests: SceneTest {
         shot("85-admin-verlauf")
     }
 
-    /// Messung: Wo kommt der Tipp auf „Verlauf anzeigen“ an?
-    func testLogButton() {
-        var report: [String] = []
-        for round in 1...4 {
-            launch("n2-dawn", resume: true)
-            tap("Erzähler-Menü öffnen")
-            pause(0.8)
-            let open = button("Verlauf anzeigen"), close = button("Verlauf ausblenden")
-            scroll(to: open)
-            pause(1)
-            for place in ["Rand", "Rand2", "Ende", "Ende2"] {
-                if place == "Ende" { for _ in 0..<3 { app.swipeUp() }; pause(1) }
-                let frame = open.frame
-                open.tap()
-                let opened = close.waitForExistence(timeout: 3)
-                report.append("\(round) \(place) y=\(Int(frame.minY))-\(Int(frame.maxY)) von \(Int(app.frame.height)): \(opened)")
-                if opened { close.tap(); _ = open.waitForExistence(timeout: 3) }
-            }
-        }
-        print(report.map { "MESSUNG \($0)" }.joined(separator: "\n"))
-        XCTAssertFalse(report.contains { $0.hasSuffix("false") }, report.joined(separator: " | "))
-    }
-
     func testEnd() {
         for name in ["ende-dorf", "ende-wolf"] {
             launch(name, resume: true)

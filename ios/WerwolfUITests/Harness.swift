@@ -64,9 +64,12 @@ class SceneTest: XCTestCase {
         XCTAssertTrue(match.waitForExistence(timeout: 5), "„\(text)“ nicht zu sehen", file: file, line: line)
     }
 
-    /// Nach oben wischen, bis das Element zu sehen ist
+    /// Nach oben wischen, bis das Element wirklich zu sehen ist. Der gemeldete Rahmen zählt bei Glasknöpfen
+    /// 40 pt Schatten mit; „antippbar“ heißt deshalb noch nicht, dass der Knopf schon im Bild ist.
     func scroll(to element: XCUIElement) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<12 where !(element.exists && element.isHittable && element.frame.midY < app.frame.maxY - 34) {
+            app.swipeUp(velocity: .slow)
+        }
     }
 
     func pause(_ seconds: Double) {
