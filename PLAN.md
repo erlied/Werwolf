@@ -1,30 +1,35 @@
-# Plan: Erzähler-Hilfe „Werwölfe“ (PWA)
+# Plan: Erzähler-Hilfe „Werwölfe“
 
-## 1. Rollen-Datenmodell (`src/game/roles.ts`)
+Alle genannten Dateien liegen in `ios/WerwolfKit/Sources/WerwolfKit/`.
+
+## 1. Rollen-Datenmodell (`Roles.swift`)
 
 Jede Rolle ist ein reines Datenobjekt:
 
-```ts
-interface RoleDef {
-  id: RoleId;            // 'seherin', 'werwolf', …
-  name: string;          // „Seherin“
-  emoji: string;         // 🔮
-  team: 'dorf' | 'werwolf' | 'solo';
-  short: string;         // eine Zeile für die Karte beim Verteilen
-  description: string;   // ausführliche Regel (ⓘ-Info)
-  expansion: boolean;    // Grundspiel oder Extra
-  night?: {              // nur Rollen mit eigener Nachtphase
-    order: number;       // Position in der Nacht (kleiner = früher)
-    when: 'first' | 'every' | 'even';   // nur Nacht 1 / jede / jede 2.
-    wake: string;        // Vorlesetext zum Aufwecken + Aufgabe
-    sleep: string;       // Vorlesetext zum Einschlafen
-  };
+```swift
+struct RoleDef {
+  let id: RoleId           // .seherin, .werwolf, …
+  let name: String         // „Seherin“
+  let emoji: String        // 🔮
+  let team: Team           // .dorf, .werwolf, .solo
+  let short: String        // eine Zeile für die Karte beim Verteilen
+  let description: String  // ausführliche Regel (ⓘ-Info)
+  let expansion: Bool      // Grundspiel oder Extra
+  let single: Bool         // nur einmal pro Spiel erlaubt
+  let night: NightDef?     // nur Rollen mit eigener Nachtphase
+}
+
+struct NightDef {
+  let order: Int           // Position in der Nacht (kleiner = früher)
+  let when: NightWhen      // .first, .every, .even (nur Nacht 1, jede, jede 2.)
+  let wake: String         // Vorlesetext zum Aufwecken + Aufgabe
+  let sleep: String        // Vorlesetext zum Einschlafen
 }
 ```
 
 Die Engine liest Reihenfolge, Texte und Teams aus diesen Daten. Für die
 Wirkung einer Aktion gibt es pro Rolle einen Handler in der Engine.
-Neue Rolle = Eintrag in `roles.ts` (+ ggf. Handler).
+Neue Rolle = Eintrag in `Roles.swift` (+ ggf. Handler).
 
 Der **Hauptmann** ist keine Karte, sondern ein Titel (Wahl am 1. Tag).
 
@@ -48,21 +53,23 @@ Morgens: Tote verkünden → Jäger schießt → Hauptmann-Nachfolge →
 Bärenführer (brummt der Bär?) → Siegprüfung → (Tag 1: Hauptmann-Wahl) →
 Abstimmung → Folgen → Siegprüfung → Nacht.
 
-## 3. Zustandsmaschine (`src/game/engine.ts`)
+## 3. Zustandsmaschine (`Engine.swift`)
 
 * `GameState` ist ein reines, serialisierbares Objekt (Spieler, Nacht-Daten,
   Tränke, Liebespaar, Hauptmann, Warteschlange von Schritten, Log).
 * Eine Phase (Nacht/Tag) wird als **Warteschlange von Schritten** angelegt.
   Jeder Schritt prüft beim Aktivieren, ob er gilt (Rolle lebt, Gabe noch da …),
   sonst wird er übersprungen.
-* `getPrompt(state)` erzeugt aus dem aktuellen Schritt, was die UI zeigt:
+* `GameState.prompt` (`Prompt.swift`) erzeugt aus dem aktuellen Schritt, was die UI zeigt:
   Vorlesetext, Erzähler-Hinweis und Eingabe (Spieler-Raster, Optionen, nur Weiter).
-* `submit(state, eingabe)` wendet die Wirkung an und rückt vor.
+* `submit(_:)` wendet die Eingabe an und rückt vor; `nil` heißt, sie passt nicht.
 * Todesfälle laufen über `kill()`: Liebeskummer, Jäger, Hauptmann-Nachfolge,
   Wildes Kind, Die Alte, Ritter. Folgeschritte (Jägerschuss, Nachfolger,
   Verkündung) werden **vorne** in die Warteschlange gestellt.
 * Siegprüfung erst, wenn keine dringenden Folgeschritte mehr offen sind.
 * Admin-Aktionen (entfernen, töten, wiederbeleben, Rolle ändern, Schritt
-  überspringen, Phase wechseln) sind ebenfalls reine Funktionen.
+  überspringen, Phase wechseln) stehen in `Admin.swift`, ebenfalls als reine Funktionen.
+  Sie beenden das Spiel nicht, solange Dieb oder Jäger noch an der Reihe sind.
 * Undo: Der `GameStore` hält eine Liste früherer Zustände (Snapshots).
-* Keine UI-Abhängigkeit, alles mit Vitest getestet.
+* Keine UI-Abhängigkeit, alles mit Swift Testing getestet; Vergleichsspiele aus der ursprünglichen
+  TypeScript-Fassung liegen in den Test-Fixtures.

@@ -3,16 +3,13 @@ import Testing
 
 @testable import WerwolfKit
 
-// Abgleich mit der ursprünglichen TypeScript-Logik: Zufallsspiele und Setup-Fälle aus e2e/parity.sh.
-// WERWOLF_PARITY=<ordner> nimmt statt der mitgelieferten Datei frisch erzeugte Daten.
+// Abgleich mit der ursprünglichen TypeScript-Logik (bis Release ipa-21): Zufallsspiele und Setup-Fälle,
+// damals von ihr erzeugt und seitdem fest in Fixtures/.
 
 private typealias JSON = [String: Any]
 
 private func load(_ name: String) throws -> Any {
-    if let folder = ProcessInfo.processInfo.environment["WERWOLF_PARITY"] {
-        return try JSONSerialization.jsonObject(with: Data(contentsOf: URL(filePath: folder).appending(path: name)))
-    }
-    return try JSONSerialization.jsonObject(with: fixture(name))
+    try JSONSerialization.jsonObject(with: fixture(name))
 }
 
 private func decode<T: Decodable>(_ type: T.Type, _ json: Any) throws -> T {

@@ -1,11 +1,6 @@
-node_modules
-dist
-dev-dist
 *.log
-test-results
-playwright-report
 .build
 .swiftpm
-xcuserdata
+build
 DerivedData
-dist-parity
+xcuserdata

@@ -1,9 +1,9 @@
 # Werwölfe – Erzähler-Hilfe
 
-Kostenlose Web-App (PWA) für den Erzähler beim Partyspiel „Die Werwölfe von Düsterwald“.
+Kostenlose iPhone-App für den Erzähler beim Partyspiel „Die Werwölfe von Düsterwald“.
 Ein Handy, eine Person erzählt: Die App verteilt die Rollen, sagt dir Schritt für Schritt, was du
 vorlesen sollst, und rechnet alles aus (Nachtopfer, Hexentränke, Liebespaar, Jäger, Hauptmann,
-Sieg). Funktioniert nach dem ersten Laden komplett offline. Kein Konto, kein Tracking.
+Sieg). Funktioniert komplett offline. Kein Konto, kein Tracking. Nativ in Swift und SwiftUI, ab iOS 17.
 
 ![Screenshots](docs/screenshots.jpg)
 
@@ -17,40 +17,43 @@ Sieg). Funktioniert nach dem ersten Laden komplett offline. Kein Konto, kein Tra
 * Karten verteilen: Karte nach oben ziehen, Rolle ansehen, weitergeben.
 * Erzähler-Menü (Schild oben rechts): Spieler entfernen (ohne Rolleneffekte), töten,
   wiederbeleben, Rolle ändern, Schritt zurück, Schritt überspringen, Nacht/Tag wechseln.
-* Spielstand wird bei jeder Änderung gespeichert – nach dem Neuladen „Spiel fortsetzen?“.
+* Spielstand wird bei jeder Änderung gespeichert – beim nächsten Start lässt sich das Spiel fortsetzen.
 * Hausregeln: Rollen der Toten aufdecken, Hexe darf sich selbst retten, Hauptmann-Wahl,
   Verliebte zeigen sich die Karten.
-* Bild-Icons liegen in `src/assets/icons/` (Dateiname = Rollen-ID). Fehlt eins, wird das Emoji gezeigt.
+* Videoaufnahme der Runde, während man die App bedient (siehe unten).
+
+## Installieren
+
+Jeder Push auf `main` baut über `.github/workflows/ios.yml` eine unsignierte `Werwolf.ipa` und hängt
+sie an ein [GitHub-Release](../../releases/latest). Signieren z. B. mit KSign auf dem iPhone. Updates
+über die vorhandene App installieren, dann bleiben Namen und Spielstand erhalten.
+
+## Videoaufnahme
+
+* Start und Stopp mit der Action-Taste: iPhone-Einstellungen → Action-Taste → „Kurzbefehl“ → App
+  „Werwölfe“ → „Aufnahme“. 1× Vibration = läuft, 2× = gestoppt, 3× = Fehler oder kein Zugriff.
+* Einstellungen (Kamera vorne, hinten oder beide, Qualität bis 4K/120): mit zwei Fingern dreimal
+  tippen, sobald die Kamera im Geheimmenü freigeschaltet ist.
+* Während der Aufnahme mit der hinteren Kamera: Leiser-Taste = 0,5×, Lauter-Taste = 1×.
+* Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei. Klappt das nicht, bleiben sie in
+  der App und werden beim nächsten Start erneut übernommen. Verlässt man die App, wird gespeichert und
+  die Aufnahme endet.
 
 ## Entwicklung
 
+Gebaut wird mit Xcode 16.4 (`ios/Werwolf.xcodeproj`, Schema `App`). Die Spiellogik läuft ohne
+Oberfläche und testet sich auch unter Linux:
+
 ```bash
-npm install
-npm run dev        # Entwicklungsserver
-npm test           # Tests der Spiellogik (Vitest)
-npm run build      # Produktions-Build nach dist/
-npm run e2e        # komplettes 8-Spieler-Spiel per Playwright (vorher: npx vite preview)
+swift test --package-path ios/WerwolfKit
 ```
 
-* `src/game/roles.ts` – alle Rollen als Daten (Name, Emoji, Team, Texte, Nachtreihenfolge).
-  Neue Rolle: hier eintragen, bei besonderer Wirkung zusätzlich einen Handler in `engine.ts`.
-* `src/game/engine.ts` – reine Zustandsmaschine ohne UI-Code.
-* `src/screens/`, `src/components/` – Oberfläche (React).
+* `ios/WerwolfKit/` – Spiellogik, Einstellungen und Speicher als eigenes Paket, ohne UI-Code.
+  * `Roles.swift` – alle Rollen als Daten (Name, Emoji, Team, Texte, Nachtreihenfolge). Neue Rolle:
+    hier eintragen, bei besonderer Wirkung zusätzlich in `Engine.swift` behandeln.
+  * `Engine.swift`, `Prompt.swift`, `Admin.swift` – Ablauf, Texte je Schritt, Eingriffe des Erzählers.
+* `ios/Werwolf/` – Oberfläche (SwiftUI) und Kamera (AVFoundation). Bilder liegen in
+  `Assets.xcassets/Icons` (Name = Rollen-ID).
+* `ios/WerwolfUITests/` – Bedientests im Simulator mit Bildern der Oberfläche.
+* `.github/workflows/native.yml` prüft jeden Push auf einen Branch `claude/…`.
 * `PLAN.md` – Datenmodell, Nachtreihenfolge, Aufbau der Zustandsmaschine.
-
-## iPhone-App mit Videoaufnahme
-
-Zusätzlich zur Web-App gibt es eine iPhone-App (Capacitor-Hülle, Ordner `ios/`). Sie kann die Runde
-mit der Kamera aufnehmen, während man die App bedient (bis 4K/120 fps, je nach Kamera).
-
-* Start/Stopp: mit drei Fingern dreimal tippen (1× Vibration = läuft, 2× = gestoppt und gespeichert).
-* Einstellungen (Kamera, Qualität, Geste an/aus): im Geheimmenü auf der Startkarte.
-* Videos landen automatisch in Fotos, alle 10 Minuten als neue Datei. Verlässt man die App,
-  wird gespeichert und die Aufnahme endet.
-* `.github/workflows/ios.yml` baut bei jedem Push auf `main` eine unsignierte `Werwolf.ipa`
-  und hängt sie an ein GitHub-Release. Signieren z. B. mit KSign auf dem iPhone.
-
-## Veröffentlichung
-
-Bei jedem Push auf `main` baut `.github/workflows/deploy.yml` die App und stellt sie auf
-GitHub Pages unter `https://<name>.github.io/<Repo>/` bereit.
