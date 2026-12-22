@@ -59,7 +59,9 @@ final class GameTests: SceneTest {
         shot("84-admin-tot")
         let log = button("Verlauf anzeigen")
         scroll(to: log)
+        pause(1)
         tap(log, "Verlauf")
+        XCTAssertTrue(button("Verlauf ausblenden").waitForExistence(timeout: 5), "Verlauf bleibt zu")
         for _ in 0..<4 { app.swipeUp() }
         shot("85-admin-verlauf")
     }

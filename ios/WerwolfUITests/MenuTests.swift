@@ -110,38 +110,51 @@ final class MenuTests: SceneTest {
         shot("17-start-punkt")
     }
 
-    /// Das Kamera-Blatt; die Geste dazu prüft „zwei Finger, dreimal tippen“ in WerwolfKit
+    /// Statt der Geste; die prüft „zwei Finger, dreimal tippen“ in WerwolfKit
+    private func openCamera() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("werwolf.test.kamera" as CFString), nil, nil, true)
+    }
+
     func testCamera() {
-        launch("voll", unlocked: true, camera: 1.5)
-        XCTAssertTrue(button("Fertig").waitForExistence(timeout: 8))
+        launch("voll", unlocked: true)
+        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 10))
+        openCamera()
+        XCTAssertTrue(button("Vorne").waitForExistence(timeout: 10))
         pause(1)
         shot("18-kamera")
         tap("Vorne")
         pause(0.5)
         tap("Fertig")
-        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
+        pause(1)
+        tap("Spiel starten")
     }
 
     func testCameraLocked() {
-        launch("voll", camera: 1.5)
-        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 5))
-        XCTAssertFalse(button("Fertig").waitForExistence(timeout: 4))
+        launch("voll")
+        XCTAssertTrue(button("Spiel starten").waitForExistence(timeout: 10))
+        openCamera()
+        XCTAssertFalse(button("Vorne").waitForExistence(timeout: 4))
     }
 
     /// Auch über einem Blatt mit offener Rückfrage; danach ist alles wieder bedienbar
     func testCameraAboveDialog() {
-        launch("n2-dawn", resume: true, unlocked: true, camera: 10)
+        launch("n2-dawn", resume: true, unlocked: true)
         tap("Erzähler-Menü öffnen")
         pause(0.8)
         tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Runde beenden'")).firstMatch, "Runde beenden")
-        XCTAssertTrue(button("Vorne").waitForExistence(timeout: 15), "Kamera-Blatt über der Rückfrage")
+        XCTAssertTrue(button("Abbrechen").waitForExistence(timeout: 5))
+        pause(0.8)
+        openCamera()
+        XCTAssertTrue(button("Vorne").waitForExistence(timeout: 10), "Kamera-Blatt über der Rückfrage")
+        pause(0.8)
         shot("18-kamera-dialog")
         app.buttons.matching(identifier: "Fertig").allElementsBoundByIndex.last { $0.isHittable }?.tap()
         pause(1)
         tap("Abbrechen")
-        pause(0.8)
+        pause(1)
         tap("Fertig")
-        pause(0.8)
+        pause(1)
         tap("Pause")
     }
 }

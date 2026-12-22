@@ -13,13 +13,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ = Self.launchedAt
         #if DEBUG
             if ProcessInfo.processInfo.environment["WERWOLF_RESUME"] == "1" { Self.model.resume() }
-            // XCUITest kann nicht mit zwei Fingern dreimal tippen
-            if let delay = ProcessInfo.processInfo.environment["WERWOLF_CAMERA"].flatMap(Double.init) {
-                Task {
-                    try? await Task.sleep(for: .seconds(delay))
-                    CameraModel.shared.openSettings()
-                }
-            }
+            // XCUITest kann nicht mit zwei Fingern dreimal tippen und ruft das Kamera-Blatt so auf
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(), nil,
+                { _, _, _, _, _ in Task { @MainActor in CameraModel.shared.openSettings() } },
+                "werwolf.test.kamera" as CFString, nil, .deliverImmediately)
         #endif
         if Self.storage.isEmpty { Task { await WebImport.run(into: Self.model) } }
         Task { await VideoStore.shared.retry() }
