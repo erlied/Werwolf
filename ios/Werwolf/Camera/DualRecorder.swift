@@ -132,7 +132,7 @@ final class DualRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
 
     private func makeWriters() -> [String: SegmentWriter] {
-        let audioSettings = audioOut.recommendedAudioSettingsForAssetWriter(writingTo: .mov) as? [String: Any]
+        let audioSettings = audioOut.recommendedAudioSettingsForAssetWriter(writingTo: .mov)
         var out: [String: SegmentWriter] = [:]
         for (key, o) in [("hinten", backOut), ("vorne", frontOut)] {
             let settings = o.recommendedVideoSettings(forVideoCodecType: .hevc, assetWriterOutputFileType: .mov)

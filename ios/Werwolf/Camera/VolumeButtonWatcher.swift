@@ -42,7 +42,8 @@ final class VolumeButtonWatcher {
         // genug Abstand nach oben und unten, damit jeder Tastendruck eine Änderung auslöst
         baseline = min(max(original, 0.25), 0.75)
         if abs(baseline - original) > 0.001 { setSystemVolume(baseline) }
-        observation = session.observe(\.outputVolume, options: [.new]) { [weak self] _, change in
+        observation = session.observe(\.outputVolume, options: [.new]) { @Sendable [weak self] _, change in
+            // iOS meldet auch abseits des Haupt-Threads
             guard let v = change.newValue else { return }
             Task { @MainActor in
                 self?.kvoEvents += 1
